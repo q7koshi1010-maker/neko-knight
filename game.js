@@ -114,6 +114,7 @@ const SAVE = {
   weapon: localStorage.getItem('nekoWeapon')||'sword',    // 装備中の武器
   weapons: (()=>{ try{ const a=JSON.parse(localStorage.getItem('nekoWeapons')||'["sword"]'); return Array.isArray(a)&&a.length?a:['sword']; }catch(e){ return ['sword']; } })(),
   boots: localStorage.getItem('nekoBoots')==='1',                                  // ジャンプ靴（高ジャンプ＋二段ジャンプ）を持っている
+  bootsOn: localStorage.getItem('nekoBootsOn')!==null ? localStorage.getItem('nekoBootsOn')==='1' : localStorage.getItem('nekoBoots')==='1', // いま靴を履いているか（持っていれば付け外し可能・既存の靴持ちは履いた状態から）
   helmets: Math.max(0, parseInt(localStorage.getItem('nekoHelmets')||'0',10)||0),  // 使いすてヘルメットの在庫数（もっている総数）
   helmetOn: localStorage.getItem('nekoHelmetOn')==='1',                            // いまヘルメットを1つ装備しているか（同時に装備できるのは1つだけ）
   bombs: Math.max(0, parseInt(localStorage.getItem('nekoBombs')||'0',10)||0),      // 使いすて爆弾の在庫数（もっている総数）
@@ -130,6 +131,7 @@ function saveData(){
   localStorage.setItem('nekoWeapon', SAVE.weapon);
   localStorage.setItem('nekoWeapons', JSON.stringify(SAVE.weapons));
   localStorage.setItem('nekoBoots', SAVE.boots?'1':'0');
+  localStorage.setItem('nekoBootsOn', SAVE.bootsOn?'1':'0');
   localStorage.setItem('nekoHelmets', String(SAVE.helmets));
   localStorage.setItem('nekoHelmetOn', SAVE.helmetOn?'1':'0');
   localStorage.setItem('nekoBombs', String(SAVE.bombs));
@@ -171,7 +173,7 @@ function weaponOwned(id){ return WEAPONS[id] && (WEAPONS[id].cost===0 || SAVE.we
 // 装備中の武器が無効なら「けん」に戻す（cost0の武器は常に所持扱い）
 if(!weaponOwned(SAVE.weapon)) SAVE.weapon='sword';
 function curWeapon(){ return WEAPONS[SAVE.weapon]||WEAPONS.sword; }
-function bootsEquipped(){ return !!SAVE.boots; }   // ジャンプ靴：高ジャンプ＋二段ジャンプ
+function bootsEquipped(){ return !!(SAVE.boots && SAVE.bootsOn); }   // ジャンプ靴：持っていて、かつ履いているとき 高ジャンプ＋二段ジャンプ
 function helmetWorn(){ return SAVE.helmetOn && SAVE.helmets>0; }   // ヘルメットを1つ装備中か
 function bombEquipped(){ return SAVE.bombOn && SAVE.bombs>0; }     // 爆弾を1つ装備中か（ステージに持ち込める）
 
@@ -1365,7 +1367,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v19';
+const APP_VERSION='v20';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
@@ -1423,11 +1425,16 @@ function renderShop(){
   // どうぐ（ジャンプ靴＝買い切り／ヘルメット＝何個も買える使いすて）
   let gearRows='';
   { let btn;
-    if(SAVE.boots) btn=`<span class="tag using">そうびちゅう</span>`;
-    else if(SAVE.stars>=BOOT_COST) btn=`<button class="sbtn buy" data-gbuy="boots">★${BOOT_COST} でこうかん</button>`;
-    else btn=`<span class="tag lock">★${BOOT_COST}（星がたりない）</span>`;
+    if(!SAVE.boots){   // まだ持っていない → かう
+      if(SAVE.stars>=BOOT_COST) btn=`<button class="sbtn buy" data-gbuy="boots">★${BOOT_COST} でこうかん</button>`;
+      else btn=`<span class="tag lock">★${BOOT_COST}（星がたりない）</span>`;
+    } else if(SAVE.bootsOn){   // 持っていて履いている → そうびちゅう＋はずせる
+      btn=`<span class="tag using">そうびちゅう</span><button class="sbtn use" data-gboots="1">はずす</button>`;
+    } else {   // 持っているが履いていない → そうびする
+      btn=`<button class="sbtn use" data-gboots="1">そうびする</button>`;
+    }
     gearRows+=`<div class="srow"><div class="sicon"><img src="assets/boots.svg"></div>
-      <div class="sinfo"><div class="sname">ジャンプぐつ <span class="sdesc">たかく跳べる＋二段ジャンプ</span></div>${btn}</div></div>`;
+      <div class="sinfo"><div class="sname">ジャンプぐつ <span class="sdesc">たかく跳べる＋二段ジャンプ（つけ外しできる）</span></div>${btn}</div></div>`;
   }
   { let buyBtn, eqCtrl;
     if(SAVE.stars>=HELMET_COST) buyBtn=`<button class="sbtn buy" data-gbuy="helmet">★${HELMET_COST} で かう</button>`;
@@ -1461,6 +1468,7 @@ function renderShop(){
   shopEl.querySelectorAll('[data-wuse]').forEach(b=>b.onclick=()=>{ SAVE.weapon=b.dataset.wuse; saveData(); snd('coin'); renderShop(); });
   shopEl.querySelectorAll('[data-gbuy]').forEach(b=>b.onclick=()=>buyGear(b.dataset.gbuy));
   shopEl.querySelectorAll('[data-gequip]').forEach(b=>b.onclick=()=>{ b.dataset.gequip==='bomb'?equipBomb():equipHelmet(); });
+  shopEl.querySelectorAll('[data-gboots]').forEach(b=>b.onclick=()=>toggleBoots());
   document.getElementById('shopClose').onclick=closeShop;
 }
 function charPreview(id){
@@ -1486,7 +1494,7 @@ function buyWeapon(id){
 function buyGear(id){
   if(id==='boots'){
     if(SAVE.boots || SAVE.stars<BOOT_COST) return;
-    SAVE.stars-=BOOT_COST; SAVE.boots=true; saveData(); snd('clear'); renderShop();
+    SAVE.stars-=BOOT_COST; SAVE.boots=true; SAVE.bootsOn=true; saveData(); snd('clear'); renderShop();   // 買ったら履いた状態に
   } else if(id==='helmet'){
     if(SAVE.stars<HELMET_COST) return;
     SAVE.stars-=HELMET_COST; SAVE.helmets++;
@@ -1498,6 +1506,11 @@ function buyGear(id){
     if(!SAVE.bombOn) SAVE.bombOn=true;   // まだ装備してなければ1つ装備（ステージに持ちこめる）
     saveData(); snd('coin'); updateBombBtn(); renderShop();
   }
+}
+// ジャンプ靴を はく／ぬぐ を切り替える（買い切りなので所持していれば何度でも）
+function toggleBoots(){
+  if(!SAVE.boots) return;
+  SAVE.bootsOn=!SAVE.bootsOn; saveData(); snd('coin'); renderShop();
 }
 // 予備の爆弾を1つ装備する（同時に装備できるのは1つだけ）
 function equipBomb(){
