@@ -118,7 +118,8 @@ const SAVE = {
   helmets: Math.max(0, parseInt(localStorage.getItem('nekoHelmets')||'0',10)||0),  // 使いすてヘルメットの在庫数（もっている総数）
   helmetOn: localStorage.getItem('nekoHelmetOn')==='1',                            // いまヘルメットを1つ装備しているか（同時に装備できるのは1つだけ）
   bombs: Math.max(0, parseInt(localStorage.getItem('nekoBombs')||'0',10)||0),      // 使いすて爆弾の在庫数（もっている総数）
-  bombOn: localStorage.getItem('nekoBombOn')==='1'                                 // いま爆弾を1つ装備しているか（ステージには1つだけ持ち込める）
+  bombOn: localStorage.getItem('nekoBombOn')==='1',                                // いま爆弾を1つ装備しているか（ステージには1つだけ持ち込める）
+  heart1: localStorage.getItem('nekoHeart1')==='1'                                 // ハート1モード（最初からハートが1つだけの むずかしいモード）
 };
 function saveData(){
   localStorage.setItem('nekoStars', String(SAVE.stars));
@@ -136,7 +137,10 @@ function saveData(){
   localStorage.setItem('nekoHelmetOn', SAVE.helmetOn?'1':'0');
   localStorage.setItem('nekoBombs', String(SAVE.bombs));
   localStorage.setItem('nekoBombOn', SAVE.bombOn?'1':'0');
+  localStorage.setItem('nekoHeart1', SAVE.heart1?'1':'0');
 }
+// このモードでの最大ハート数（ハート1モードなら1、ふつうは3）
+function startMaxHp(){ return SAVE.heart1 ? 1 : 3; }
 if(SAVE.helmetOn && SAVE.helmets<=0) SAVE.helmetOn=false;   // 在庫ゼロなら装備解除
 if(SAVE.bombOn && SAVE.bombs<=0) SAVE.bombOn=false;         // 在庫ゼロなら装備解除
 
@@ -526,7 +530,7 @@ function mkEnemyByType(type,x,mode,opt){
 let pl;
 function newPlayer(){
   return { x:120,y:GROUND_Y-96,w:66,h:96,vx:0,vy:0,face:1,onGround:false,coyote:0,
-    hp:3,maxhp:3,inv:0,invPower:0,atk:0,atkCd:0, atkHits:new Set(), walkT:0, dead:false, spawnX:120, spawnY:GROUND_Y-96,
+    hp:startMaxHp(),maxhp:startMaxHp(),inv:0,invPower:0,atk:0,atkCd:0, atkHits:new Set(), walkT:0, dead:false, spawnX:120, spawnY:GROUND_Y-96,
     guarding:false, guardFlash:0, guardAnim:0,
     airJumps:0, helmetHp: (SAVE.helmetOn && SAVE.helmets>0)?HELMET_MAX:0 };
 }
@@ -555,9 +559,9 @@ let score=0, cam=0, camY=0, time=0, shake=0, flashGoal=0;
 
 // シーンを読み込み、プレイヤーを配置。keepHp=前シーンのHPを引き継ぐ
 function loadScene(name, spawnX, keepHp, stageN){
-  const hp = keepHp && pl ? pl.hp : 3;
+  const hp = keepHp && pl ? pl.hp : startMaxHp();
   if(name==='village') buildVillage(); else buildStage(stageN||1);
-  pl=newPlayer(); pl.x=spawnX; pl.spawnX=spawnX; pl.spawnY=pl.y; pl.hp=hp; pl.maxhp=3;
+  pl=newPlayer(); pl.x=spawnX; pl.spawnX=spawnX; pl.spawnY=pl.y; pl.maxhp=startMaxHp(); pl.hp=Math.min(hp, pl.maxhp);
   cam=Math.max(0,Math.min(Math.max(0,levelW-VW), spawnX-VW*0.38));
   if(!isFinite(cam)) cam=0;
   camY=0;
@@ -576,6 +580,8 @@ function retry(){           // 死んだシーンをやり直し（ステージ�
 }
 // ゲート移動
 function useGate(g){
+  // ステージへ行くゲートは、まず「むずかしさ選択」を出す。村内の移動など stage 以外は従来どおり即移動。
+  if(g.to==='stage'){ openModeSelect(g); return; }
   snd('coin');
   loadScene(g.to, g.spawnX, true, g.stage);
 }
@@ -1367,7 +1373,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v20';
+const APP_VERSION='v21';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
@@ -1537,6 +1543,37 @@ if(muteBtn){
 // 画面のポーズボタン（キーボードのないiPad用。P キーと同じ動作）
 const pauseBtn=document.getElementById('pauseBtn');
 if(pauseBtn) pauseBtn.onclick=()=>togglePause();
+
+// ---------- むずかしさ選択（ステージに入る直前の画面） ----------
+const modeSelEl=document.getElementById('modeSel');
+let pendingGate=null;   // 難易度を選んだあとに入るゲート
+function openModeSelect(gate){
+  pendingGate=gate;
+  state='modesel'; music(false); snd('coin');
+  const lbl=document.getElementById('msStageLabel');
+  if(lbl) lbl.textContent = (gate.label||'ぼうけん') + ' にいくよ';
+  // いま選んでいるモードを分かりやすく（枠を太く）
+  const n=document.getElementById('msNormal'), h=document.getElementById('msHard');
+  if(n) n.style.outline = SAVE.heart1 ? 'none' : '4px solid #e8a200';
+  if(h) h.style.outline = SAVE.heart1 ? '4px solid #c23147' : 'none';
+  if(modeSelEl) modeSelEl.classList.remove('hidden');
+}
+function chooseMode(hard){
+  SAVE.heart1 = !!hard; saveData();
+  const g=pendingGate; pendingGate=null;
+  if(modeSelEl) modeSelEl.classList.add('hidden');
+  // 選んだ難易度の満タンで開始（keepHp=false）。村のHPは引き継がない＝モード切替でも必ず満タン。
+  if(g) loadScene(g.to, g.spawnX, false, g.stage);
+}
+function closeModeSelect(){   // もどる：ステージに入らず村へ
+  pendingGate=null;
+  if(modeSelEl) modeSelEl.classList.add('hidden');
+  state='play'; music(true);
+}
+{ const n=document.getElementById('msNormal'), h=document.getElementById('msHard'), b=document.getElementById('msBack');
+  if(n) n.onclick=()=>chooseMode(false);
+  if(h) h.onclick=()=>chooseMode(true);
+  if(b) b.onclick=closeModeSelect; }
 
 // ---------- デバッグ用フック（?dev の時のみ） ----------
 if(location.search.includes('dev')){

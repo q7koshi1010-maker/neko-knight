@@ -58,6 +58,22 @@
     color:#fff; background:#6a8fbf; border:none; border-radius:34px; cursor:pointer;
     box-shadow:0 4px 0 #4a6c96; }
   .ov2:active { transform:translateY(2px); box-shadow:0 2px 0 #4a6c96; }
+  /* むずかしさ選択（ステージ入場前） */
+  #modeSel { position:absolute; inset:0; z-index:7; display:flex; align-items:center; justify-content:center;
+    background:rgba(30,32,40,.6); backdrop-filter:blur(3px); padding:20px; }
+  #modeSel.hidden { display:none; }
+  #modeSel .msbox { background:#fff8ec; border:4px solid #4a3728; border-radius:22px; padding:22px 20px;
+    text-align:center; max-width:min(92vw,440px); box-shadow:0 12px 40px rgba(0,0,0,.35); }
+  #modeSel h2 { margin:0 0 4px; color:#4a3728; font-size:clamp(20px,5vw,28px); }
+  #modeSel .mssub { color:#a86e12; font-size:14px; margin:0 0 16px; }
+  .msbtn { display:block; width:100%; margin:10px 0; padding:15px; font-size:clamp(17px,4vw,21px); font-weight:800;
+    color:#4a3728; background:#ffe08a; border:none; border-radius:18px; cursor:pointer; box-shadow:0 4px 0 #d9a84a; }
+  .msbtn span { display:block; font-size:12px; font-weight:600; opacity:.75; margin-top:4px; }
+  .msbtn.hard { background:#ffb3bd; box-shadow:0 4px 0 #e06a79; }
+  .msbtn:active { transform:translateY(2px); box-shadow:0 2px 0 #d9a84a; }
+  .msbtn.hard:active { box-shadow:0 2px 0 #e06a79; }
+  .msback { margin-top:10px; padding:9px 24px; border:none; border-radius:18px; background:#9aa6b2;
+    color:#fff; font-weight:800; font-size:16px; cursor:pointer; }
   .keys { font-size:13px; opacity:.8; margin-top:14px; }
   #loading { position:absolute; inset:0; display:flex; align-items:center;
     justify-content:center; color:#fff; font-size:18px; z-index:9; }
@@ -138,6 +154,15 @@
   <button id="pauseBtn" title="ポーズ (P)">⏸</button>
   <div id="verLabel"></div>
   <div id="shop" class="hidden"></div>
+  <div id="modeSel" class="hidden">
+    <div class="msbox">
+      <h2>モードを えらぶ</h2>
+      <p class="mssub" id="msStageLabel"></p>
+      <button class="msbtn" id="msNormal">😺 ふつう<span>ハートは 3つ</span></button>
+      <button class="msbtn hard" id="msHard">🔥 ハート1モード<span>ハート1つ・1ぱつでゲームオーバー</span></button>
+      <button class="msback" id="msBack">← もどる</button>
+    </div>
+  </div>
   <div id="rotate"><div class="rico">📱</div><div class="rtxt">iPadを よこむきに してね</div></div>
 </div></div>
 <script>
@@ -149,8 +174,8 @@
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 </script>
-<script src="assets.js?v=20"></script>
-<script src="audio.js?v=20"></script>
-<script src="game.js?v=20"></script>
+<script src="assets.js?v=21"></script>
+<script src="audio.js?v=21"></script>
+<script src="game.js?v=21"></script>
 </body>
 </html>
