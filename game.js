@@ -121,7 +121,8 @@ const SAVE = {
   bombOn: localStorage.getItem('nekoBombOn')==='1',                                // いま爆弾を1つ装備しているか（ステージには1つだけ持ち込める）
   heart1: localStorage.getItem('nekoHeart1')==='1',                                // ハート1モード（最初からハートが1つだけの むずかしいモード）
   timeAttack: localStorage.getItem('nekoTimeAttack')==='1',                        // タイムアタックモード（クリアまでの時間を計る）
-  taLimit: localStorage.getItem('nekoTaLimit')==='1'                               // タイムアタックの「せいげんじかん」サブモード（時間をすぎたらゲームオーバー）
+  taLimit: localStorage.getItem('nekoTaLimit')==='1',                              // タイムアタックの「せいげんじかん」サブモード（時間をすぎたらゲームオーバー）
+  clearAll: localStorage.getItem('nekoClearAll')==='1'                             // てきぜんぶモード（全部の敵を倒さないとゴールが出ない）
 };
 const TA_LIMIT = 50;   // せいげんじかんモードの せいげん秒数（ももか決定）
 function saveData(){
@@ -143,6 +144,7 @@ function saveData(){
   localStorage.setItem('nekoHeart1', SAVE.heart1?'1':'0');
   localStorage.setItem('nekoTimeAttack', SAVE.timeAttack?'1':'0');
   localStorage.setItem('nekoTaLimit', SAVE.taLimit?'1':'0');
+  localStorage.setItem('nekoClearAll', SAVE.clearAll?'1':'0');
 }
 // このモードでの最大ハート数（ハート1モードなら1、ふつうは3）
 function startMaxHp(){ return SAVE.heart1 ? 1 : 3; }
@@ -865,12 +867,23 @@ function damageEnemy(e,dmg,dir){
   if(e.hp>0){ e.flash=0.15; if(dir) e.x+=dir*10; hitSpark(e.x+e.w/2,e.y+e.h/2); snd('hit'); return; }
   e.dead=true; poof(e.x+e.w/2,e.y+e.h/2, e.boss?26:12);
   if(e.boss){ bossDefeated(); } else { snd('stomp'); }
+  maybeOpenGoal();   // 敵が1匹たおれるたびに、ゴールを開けられるか判定（てきぜんぶモード用）
 }
 
-function bossDefeated(){
-  shake=18; flashGoal=2.5; snd('boss');
-  if(goal) goal.active=true;
-  const fx=goal?goal.x:8800, fy=goal?goal.y+goal.h*0.5:GROUND_Y-100;
+function bossDefeated(){ shake=18; snd('boss'); }   // ボス撃破の演出だけ（ゴールを開けるかは maybeOpenGoal で判定）
+
+// ゴールを開けられるか判定して開く。ふつう＝ボスを倒せば開く／てきぜんぶモード＝ぜんぶの敵を倒すと開く。
+function maybeOpenGoal(){
+  if(!goal || goal.active) return;
+  const bossDead = !boss || boss.dead;
+  // かんぜんせいは：全部の敵を倒すとゴール。ただしジャンプ靴が無いと雲(cloudEnemy)には届かないので、靴なしのときは雲は数に入れない。
+  const skipCloud = !bootsEquipped();
+  const open = SAVE.clearAll
+    ? enemies.every(e => e.dead || (skipCloud && e.type==='cloudEnemy'))
+    : bossDead;
+  if(!open) return;
+  goal.active=true; flashGoal=2.5;
+  const fx=goal.x, fy=goal.y+goal.h*0.5;
   for(let i=0;i<40;i++) particles.push({x:fx,y:fy,
     vx:(Math.random()-.5)*300,vy:-Math.random()*400-100,life:1.2,c:'#ffd23f',r:5});
 }
@@ -1350,6 +1363,15 @@ function drawHUD(){
     }
     ctx.fillStyle=col; ctx.strokeText(m,cv.width/dpr/2,70); ctx.fillText(m,cv.width/dpr/2,70);
     ctx.textAlign='left'; }
+  // てきぜんぶモード：のこりの敵の数（0になるとゴールが出る）
+  if(SAVE.clearAll && scene==='stage' && pl){
+    const skipCloud = !bootsEquipped();   // 靴なしのときは雲(届かない)を数に入れない
+    const left=enemies.filter(e=>!e.dead && !(skipCloud && e.type==='cloudEnemy')).length;
+    ctx.textAlign='center'; ctx.font='800 28px sans-serif'; ctx.lineWidth=6; ctx.strokeStyle='#4a3728';
+    ctx.fillStyle = left===0 ? '#7fce4f' : '#ffb3f0';
+    const m = left===0 ? '✅ てき ぜんめつ！ ゴールへ！' : '👹 のこりのてき '+left;
+    ctx.strokeText(m,cv.width/dpr/2,70); ctx.fillText(m,cv.width/dpr/2,70);
+    ctx.textAlign='left'; }
   // 下部ヒント（かじ屋・ゲート等）
   if(hint){ ctx.textAlign='center'; ctx.font='800 22px sans-serif'; ctx.lineWidth=5;
     ctx.fillStyle='#fff'; ctx.strokeStyle='#4a3728';
@@ -1429,7 +1451,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v22';
+const APP_VERSION='v23';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
@@ -1609,17 +1631,19 @@ function showModeSel(){   // モード選択(1枚目)を表示＋いまのモー
   state='modesel'; music(false); snd('coin');
   const lbl=document.getElementById('msStageLabel');
   if(lbl) lbl.textContent = (pendingGate&&pendingGate.label||'ぼうけん') + ' にいくよ';
-  const cur = SAVE.timeAttack ? 'time' : (SAVE.heart1 ? 'hard' : 'normal');
-  const n=document.getElementById('msNormal'), h=document.getElementById('msHard'), t=document.getElementById('msTime');
+  const cur = SAVE.clearAll ? 'all' : SAVE.timeAttack ? 'time' : (SAVE.heart1 ? 'hard' : 'normal');
+  const n=document.getElementById('msNormal'), h=document.getElementById('msHard'),
+        t=document.getElementById('msTime'), a=document.getElementById('msAll');
   if(n) n.style.outline = cur==='normal' ? '4px solid #e8a200' : 'none';
   if(h) h.style.outline = cur==='hard'   ? '4px solid #c23147' : 'none';
   if(t) t.style.outline = cur==='time'   ? '4px solid #2b8a9a' : 'none';
+  if(a) a.style.outline = cur==='all'    ? '4px solid #7a3fb0' : 'none';
   if(taSelEl) taSelEl.classList.add('hidden');
   if(modeSelEl) modeSelEl.classList.remove('hidden');
 }
-function chooseMode(mode){   // mode: 'normal' | 'hard' | 'time'
+function chooseMode(mode){   // mode: 'normal' | 'hard' | 'time' | 'all'
   if(mode==='time'){ openTaSelect(); return; }   // タイムアタックは2枚目（タイマー種類）へ
-  SAVE.heart1=(mode==='hard'); SAVE.timeAttack=false; SAVE.taLimit=false; saveData();
+  SAVE.heart1=(mode==='hard'); SAVE.timeAttack=false; SAVE.taLimit=false; SAVE.clearAll=(mode==='all'); saveData();
   enterPendingStage();
 }
 // タイムアタックの中の選択（タイマーだけ / せいげんじかん）
@@ -1632,11 +1656,13 @@ function openTaSelect(){
   if(taSelEl) taSelEl.classList.remove('hidden');
 }
 function chooseTa(limit){   // limit: false=タイマーだけ / true=せいげんじかん
-  SAVE.heart1=false; SAVE.timeAttack=true; SAVE.taLimit=!!limit; saveData();
+  SAVE.heart1=false; SAVE.timeAttack=true; SAVE.taLimit=!!limit; SAVE.clearAll=false; saveData();
   if(taSelEl) taSelEl.classList.add('hidden');
   enterPendingStage();
 }
 function enterPendingStage(){   // 選んだモードの満タンで開始（keepHp=false）
+  if(modeSelEl) modeSelEl.classList.add('hidden');   // 選択パネルを必ず閉じる（ふつう/ハート1/てきぜんぶ でも）
+  if(taSelEl) taSelEl.classList.add('hidden');
   const g=pendingGate; pendingGate=null;
   if(g) loadScene(g.to, g.spawnX, false, g.stage);
 }
@@ -1647,10 +1673,11 @@ function closeModeSelect(){   // もどる：ステージに入らず村へ
   state='play'; music(true);
 }
 { const n=document.getElementById('msNormal'), h=document.getElementById('msHard'),
-      t=document.getElementById('msTime'), b=document.getElementById('msBack');
+      t=document.getElementById('msTime'), a=document.getElementById('msAll'), b=document.getElementById('msBack');
   if(n) n.onclick=()=>chooseMode('normal');
   if(h) h.onclick=()=>chooseMode('hard');
   if(t) t.onclick=()=>chooseMode('time');
+  if(a) a.onclick=()=>chooseMode('all');
   if(b) b.onclick=closeModeSelect;
   const f=document.getElementById('taFree'), l=document.getElementById('taLimit'), tb=document.getElementById('taBack');
   if(f) f.onclick=()=>chooseTa(false);

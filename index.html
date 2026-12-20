@@ -79,6 +79,8 @@
   .msbtn span { display:block; font-size:12px; font-weight:600; opacity:.75; margin-top:4px; }
   .msbtn.hard { background:#ffb3bd; box-shadow:0 4px 0 #e06a79; }
   .msbtn.time { background:#9fe0e6; box-shadow:0 4px 0 #3fa0ab; }
+  .msbtn.all { background:#d7b3f0; box-shadow:0 4px 0 #7a3fb0; }
+  .msbtn.all:active { box-shadow:0 2px 0 #7a3fb0; }
   .msbtn:active { transform:translateY(2px); box-shadow:0 2px 0 #d9a84a; }
   .msbtn.hard:active { box-shadow:0 2px 0 #e06a79; }
   .msbtn.time:active { box-shadow:0 2px 0 #3fa0ab; }
@@ -171,6 +173,7 @@
       <button class="msbtn" id="msNormal">😺 ふつう<span>ハートは 3つ</span></button>
       <button class="msbtn hard" id="msHard">🔥 ハート1モード<span>ハート1つ・1ぱつでゲームオーバー</span></button>
       <button class="msbtn time" id="msTime">⏱ タイムアタック<span>なんびょうでクリアできるかな？</span></button>
+      <button class="msbtn all" id="msAll">⚔️ かんぜんせいは<span>てきを ぜんぶたおさないと ゴールが出ない！</span></button>
       <button class="msback" id="msBack">← もどる</button>
     </div>
   </div>
@@ -194,8 +197,8 @@
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 </script>
-<script src="assets.js?v=22"></script>
-<script src="audio.js?v=22"></script>
-<script src="game.js?v=22"></script>
+<script src="assets.js?v=23"></script>
+<script src="audio.js?v=23"></script>
+<script src="game.js?v=23"></script>
 </body>
 </html>
