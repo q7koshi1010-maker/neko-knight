@@ -44,8 +44,16 @@
   /* オーバーレイ（タイトル/クリア/GameOver） */
   #overlay { position:absolute; inset:0; display:flex; flex-direction:column;
     align-items:center; justify-content:center; text-align:center; color:#fff;
-    background:rgba(30,32,40,.55); backdrop-filter:blur(3px); z-index:5; padding:20px; }
+    background:rgba(30,32,40,.55); backdrop-filter:blur(3px); z-index:5; padding:20px; overflow-y:auto; }
   #overlay.hidden { display:none; }
+  #overlay .rank { margin:12px auto 0; background:rgba(255,255,255,.12); border-radius:16px;
+    padding:10px 14px; width:min(86vw,320px); }
+  #overlay .rktitle { font-size:15px; font-weight:800; margin-bottom:6px; color:#ffe08a; }
+  #overlay .rkrow { display:flex; align-items:center; gap:10px; font-size:18px; font-weight:800; padding:3px 6px; }
+  #overlay .rkrow .rkno { width:32px; text-align:center; }
+  #overlay .rkrow .rktime { flex:1; text-align:left; }
+  #overlay .rkrow .rknow { font-size:12px; color:#ffd23f; }
+  #overlay .rkrow.now { background:rgba(255,210,63,.22); border-radius:10px; }
   #overlay h1 { font-size:clamp(28px,6vw,52px); margin:0 0 6px;
     text-shadow:0 3px 0 #4a3728, 0 6px 14px rgba(0,0,0,.4); letter-spacing:1px; }
   #overlay p { font-size:clamp(14px,3vw,20px); margin:6px 0; line-height:1.7; opacity:.95; }
@@ -59,19 +67,21 @@
     box-shadow:0 4px 0 #4a6c96; }
   .ov2:active { transform:translateY(2px); box-shadow:0 2px 0 #4a6c96; }
   /* むずかしさ選択（ステージ入場前） */
-  #modeSel { position:absolute; inset:0; z-index:7; display:flex; align-items:center; justify-content:center;
+  #modeSel, #taSel { position:absolute; inset:0; z-index:7; display:flex; align-items:center; justify-content:center;
     background:rgba(30,32,40,.6); backdrop-filter:blur(3px); padding:20px; }
-  #modeSel.hidden { display:none; }
-  #modeSel .msbox { background:#fff8ec; border:4px solid #4a3728; border-radius:22px; padding:22px 20px;
+  #modeSel.hidden, #taSel.hidden { display:none; }
+  #modeSel .msbox, #taSel .msbox { background:#fff8ec; border:4px solid #4a3728; border-radius:22px; padding:22px 20px;
     text-align:center; max-width:min(92vw,440px); box-shadow:0 12px 40px rgba(0,0,0,.35); }
-  #modeSel h2 { margin:0 0 4px; color:#4a3728; font-size:clamp(20px,5vw,28px); }
-  #modeSel .mssub { color:#a86e12; font-size:14px; margin:0 0 16px; }
+  #modeSel h2, #taSel h2 { margin:0 0 4px; color:#4a3728; font-size:clamp(20px,5vw,28px); }
+  #modeSel .mssub, #taSel .mssub { color:#a86e12; font-size:14px; margin:0 0 16px; }
   .msbtn { display:block; width:100%; margin:10px 0; padding:15px; font-size:clamp(17px,4vw,21px); font-weight:800;
     color:#4a3728; background:#ffe08a; border:none; border-radius:18px; cursor:pointer; box-shadow:0 4px 0 #d9a84a; }
   .msbtn span { display:block; font-size:12px; font-weight:600; opacity:.75; margin-top:4px; }
   .msbtn.hard { background:#ffb3bd; box-shadow:0 4px 0 #e06a79; }
+  .msbtn.time { background:#9fe0e6; box-shadow:0 4px 0 #3fa0ab; }
   .msbtn:active { transform:translateY(2px); box-shadow:0 2px 0 #d9a84a; }
   .msbtn.hard:active { box-shadow:0 2px 0 #e06a79; }
+  .msbtn.time:active { box-shadow:0 2px 0 #3fa0ab; }
   .msback { margin-top:10px; padding:9px 24px; border:none; border-radius:18px; background:#9aa6b2;
     color:#fff; font-weight:800; font-size:16px; cursor:pointer; }
   .keys { font-size:13px; opacity:.8; margin-top:14px; }
@@ -160,7 +170,17 @@
       <p class="mssub" id="msStageLabel"></p>
       <button class="msbtn" id="msNormal">😺 ふつう<span>ハートは 3つ</span></button>
       <button class="msbtn hard" id="msHard">🔥 ハート1モード<span>ハート1つ・1ぱつでゲームオーバー</span></button>
+      <button class="msbtn time" id="msTime">⏱ タイムアタック<span>なんびょうでクリアできるかな？</span></button>
       <button class="msback" id="msBack">← もどる</button>
+    </div>
+  </div>
+  <div id="taSel" class="hidden">
+    <div class="msbox">
+      <h2>タイムアタックの ルール</h2>
+      <p class="mssub">タイマーの しゅるいを えらぶよ</p>
+      <button class="msbtn time" id="taFree">⏱ タイマーだけ<span>じかんを はかるだけ・すぎても 大丈夫</span></button>
+      <button class="msbtn hard" id="taLimit">⏳ せいげんじかん<span>50びょう いないに クリア！ すぎたらゲームオーバー</span></button>
+      <button class="msback" id="taBack">← もどる</button>
     </div>
   </div>
   <div id="rotate"><div class="rico">📱</div><div class="rtxt">iPadを よこむきに してね</div></div>
@@ -174,8 +194,8 @@
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 </script>
-<script src="assets.js?v=21"></script>
-<script src="audio.js?v=21"></script>
-<script src="game.js?v=21"></script>
+<script src="assets.js?v=22"></script>
+<script src="audio.js?v=22"></script>
+<script src="game.js?v=22"></script>
 </body>
 </html>

@@ -119,8 +119,11 @@ const SAVE = {
   helmetOn: localStorage.getItem('nekoHelmetOn')==='1',                            // いまヘルメットを1つ装備しているか（同時に装備できるのは1つだけ）
   bombs: Math.max(0, parseInt(localStorage.getItem('nekoBombs')||'0',10)||0),      // 使いすて爆弾の在庫数（もっている総数）
   bombOn: localStorage.getItem('nekoBombOn')==='1',                                // いま爆弾を1つ装備しているか（ステージには1つだけ持ち込める）
-  heart1: localStorage.getItem('nekoHeart1')==='1'                                 // ハート1モード（最初からハートが1つだけの むずかしいモード）
+  heart1: localStorage.getItem('nekoHeart1')==='1',                                // ハート1モード（最初からハートが1つだけの むずかしいモード）
+  timeAttack: localStorage.getItem('nekoTimeAttack')==='1',                        // タイムアタックモード（クリアまでの時間を計る）
+  taLimit: localStorage.getItem('nekoTaLimit')==='1'                               // タイムアタックの「せいげんじかん」サブモード（時間をすぎたらゲームオーバー）
 };
+const TA_LIMIT = 50;   // せいげんじかんモードの せいげん秒数（ももか決定）
 function saveData(){
   localStorage.setItem('nekoStars', String(SAVE.stars));
   localStorage.setItem('nekoUnlocked', JSON.stringify(SAVE.unlocked));
@@ -138,6 +141,8 @@ function saveData(){
   localStorage.setItem('nekoBombs', String(SAVE.bombs));
   localStorage.setItem('nekoBombOn', SAVE.bombOn?'1':'0');
   localStorage.setItem('nekoHeart1', SAVE.heart1?'1':'0');
+  localStorage.setItem('nekoTimeAttack', SAVE.timeAttack?'1':'0');
+  localStorage.setItem('nekoTaLimit', SAVE.taLimit?'1':'0');
 }
 // このモードでの最大ハート数（ハート1モードなら1、ふつうは3）
 function startMaxHp(){ return SAVE.heart1 ? 1 : 3; }
@@ -556,6 +561,8 @@ function fireBullet(w){
 // ---------- ゲーム状態 ----------
 let state='title';   // title|play|pause|clear|over
 let score=0, cam=0, camY=0, time=0, shake=0, flashGoal=0;
+// タイムアタック用：taTime=いまのステージの経過秒／taClearTime=クリアした時の秒／taNewRecord=自己ベスト更新したか／timeUp=じかんぎれでゲームオーバーした
+let taTime=0, taClearTime=0, taNewRecord=false, timeUp=false;
 
 // シーンを読み込み、プレイヤーを配置。keepHp=前シーンのHPを引き継ぐ
 function loadScene(name, spawnX, keepHp, stageN){
@@ -566,7 +573,7 @@ function loadScene(name, spawnX, keepHp, stageN){
   if(!isFinite(cam)) cam=0;
   camY=0;
   if(vertical){ const wvh=cv.height/scale; camY = pl.y+pl.h/2 - wvh*0.62; if(!isFinite(camY)) camY=0; }
-  shake=0; time=0;
+  shake=0; time=0; taTime=0; timeUp=false;   // ステージに入るたびタイマーを0に
   state='play'; showOverlay(false); music(true);
 }
 function resetGame(){        // タイトルから：むらへ
@@ -602,6 +609,14 @@ function syncTouchUI(){ const b=document.getElementById('pauseBtn'); if(b) b.sty
 
 function update(dt){
   time+=dt;
+  // タイムアタック：ステージであそんでいる間だけ時間を計る（やられたら止まる）
+  if(SAVE.timeAttack && scene==='stage' && pl && !pl.dead){
+    taTime+=dt;
+    // せいげんじかんモード：時間をすぎたらゲームオーバー
+    if(SAVE.taLimit && taTime>=TA_LIMIT){
+      timeUp=true; pl.hp=0; pl.dead=true; pl.vy=0; shake=14; snd('over'); setTimeout(gameOver,700);
+    }
+  }
   // ↑（ジャンプ）でインタラクション：かじ屋ショップ / 冒険ゲート。通り抜けでは発動しない。
   if(!pl.dead && jumpBuf>0){
     if(scene==='village' && smith && rectHit(pl,smith)){ jumpBuf=0; openShop(); return; }
@@ -937,6 +952,18 @@ function gameOver(){ if(state!=='play') return; state='over'; music(false); snd(
 let lastCleared=1;
 function win(){ if(state!=='play') return; music(false); snd('clear');
   lastCleared=stageNum;
+  // タイムアタック：クリアタイムを確定し、自己ベスト（さいこうきろく）を更新（loadSceneでtaTimeが0に戻る前に）
+  if(SAVE.timeAttack){
+    taClearTime=taTime;
+    const t=+taClearTime.toFixed(2);
+    const tkey='nekoTimes'+stageNum;
+    let times=[]; try{ times=JSON.parse(localStorage.getItem(tkey)||'[]'); if(!Array.isArray(times)) times=[]; }catch(e){ times=[]; }
+    const prevBest = times.length ? times[0] : 0;
+    taNewRecord = !(prevBest>0) || t<prevBest;   // いちばん速い＝1位更新か
+    times.push(t); times.sort((a,b)=>a-b); times=times.slice(0,10);   // はやい順・上位10件だけ保存
+    localStorage.setItem(tkey, JSON.stringify(times));
+    localStorage.setItem('nekoBest'+stageNum, times[0].toFixed(2));   // 互換のため最速も保存
+  } else taNewRecord=false;
   if(stageNum===1) SAVE.cleared1=true; else if(stageNum===2) SAVE.cleared2=true;
   else if(stageNum===3) SAVE.cleared3=true; else if(stageNum===4) SAVE.cleared4=true; saveData();
   loadScene('village', 2120, true);   // むらに帰還
@@ -1311,6 +1338,18 @@ function drawHUD(){
     ctx.fillStyle=stageNum===3?'#b06cff':(stageNum===2?'#ff5d73':'#fff'); ctx.strokeStyle='#4a3728';
     const m='ステージ '+stageNum; ctx.strokeText(m,cv.width/dpr/2,34); ctx.fillText(m,cv.width/dpr/2,34);
     ctx.textAlign='left'; }
+  // タイムアタックのタイマー（ステージ表示の下に大きく）
+  if(SAVE.timeAttack && scene==='stage' && pl){
+    ctx.textAlign='center'; ctx.font='800 30px sans-serif'; ctx.lineWidth=6; ctx.strokeStyle='#4a3728';
+    let m, col;
+    if(SAVE.taLimit){                              // せいげんじかん：のこり時間（カウントダウン）
+      const remain=Math.max(0, TA_LIMIT - taTime);
+      m='⏳ のこり '+remain.toFixed(1); col = remain<=5 ? '#ff5d73' : '#ffe08a';   // のこり5秒以下は赤
+    } else {                                       // タイマーだけ：経過時間
+      m='⏱ '+taTime.toFixed(1); col='#ffe08a';
+    }
+    ctx.fillStyle=col; ctx.strokeText(m,cv.width/dpr/2,70); ctx.fillText(m,cv.width/dpr/2,70);
+    ctx.textAlign='left'; }
   // 下部ヒント（かじ屋・ゲート等）
   if(hint){ ctx.textAlign='center'; ctx.font='800 22px sans-serif'; ctx.lineWidth=5;
     ctx.fillStyle='#fff'; ctx.strokeStyle='#4a3728';
@@ -1346,11 +1385,28 @@ function showOverlay(show,kind){
     const sub = lastCleared===1 ? 'ステージ1クリア！ <b>ステージ2</b>が あそべるように なった！'
               : lastCleared===2 ? 'ステージ2クリア！ <b>ステージ3</b>が あそべるように なった！'
               :                   'ステージ3クリア！ ぜんステージ せいは！ 🏆';
-    html=`<h1>クリア！ 🎉</h1><p class="big">${sub}</p>
+    let timeHtml='', rankHtml='';
+    if(SAVE.timeAttack){
+      timeHtml = `<p class="big">⏱ クリアタイム：<b>${taClearTime.toFixed(1)}</b> びょう</p>`
+        + (taNewRecord ? `<p>🎉 しんきろく！ いままでで いちばん はやい！</p>` : '');
+      // 「村へ」の下に出す：今までの自分のクリアタイムランキング（はやい順）
+      let times=[]; try{ times=JSON.parse(localStorage.getItem('nekoTimes'+lastCleared)||'[]'); }catch(e){}
+      if(times.length){
+        const now=+taClearTime.toFixed(2); let usedNow=false;
+        const rows=times.slice(0,5).map((tm,i)=>{
+          const isNow = !usedNow && Math.abs(tm-now)<0.001; if(isNow) usedNow=true;
+          const rk = ['🥇','🥈','🥉'][i] || (i+1);
+          return `<div class="rkrow${isNow?' now':''}"><span class="rkno">${rk}</span><span class="rktime">${tm.toFixed(1)} びょう</span>${isNow?'<span class="rknow">←いま</span>':''}</div>`;
+        }).join('');
+        rankHtml=`<div class="rank"><div class="rktitle">🏆 クリアタイム ランキング（ステージ${lastCleared}）</div>${rows}</div>`;
+      }
+    }
+    html=`<h1>クリア！ 🎉</h1><p class="big">${sub}</p>${timeHtml}
     <p>もっている星：<b>${SAVE.stars}</b> 個</p><button id="startBtn">▶ むらへ</button>
+    ${rankHtml}
     <div class="keys">かじ屋で 星をつかって なかまを ふやせるよ</div>`;
   }
-  else if(kind==='over') html=`<h1>ゲームオーバー</h1><p>もう一度ちょうせん！</p>
+  else if(kind==='over') html=`<h1>ゲームオーバー</h1><p>${timeUp?('⏳ じかんぎれ！ '+TA_LIMIT+'びょう いないに クリアしよう！'):'もう一度ちょうせん！'}</p>
     <p>もっている星：<b>${SAVE.stars}</b> 個</p><button id="startBtn">▶ リトライ</button>
     <button class="ov2 js-update">🔄 さいしんに こうしん</button>`;
   else if(kind==='pause') html=`<h1>ポーズ中</h1><p>「つづける」を おしてね（P キーでもOK）</p>
@@ -1373,7 +1429,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v21';
+const APP_VERSION='v22';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
@@ -1544,36 +1600,62 @@ if(muteBtn){
 const pauseBtn=document.getElementById('pauseBtn');
 if(pauseBtn) pauseBtn.onclick=()=>togglePause();
 
-// ---------- むずかしさ選択（ステージに入る直前の画面） ----------
-const modeSelEl=document.getElementById('modeSel');
-let pendingGate=null;   // 難易度を選んだあとに入るゲート
-function openModeSelect(gate){
-  pendingGate=gate;
+// ---------- モード選択（ステージに入る直前の画面） ----------
+const modeSelEl=document.getElementById('modeSel');   // ふつう/ハート1/タイムアタック
+const taSelEl=document.getElementById('taSel');       // タイムアタックの中：タイマーだけ/せいげんじかん
+let pendingGate=null;   // モードを選んだあとに入るゲート
+function openModeSelect(gate){ pendingGate=gate; showModeSel(); }
+function showModeSel(){   // モード選択(1枚目)を表示＋いまのモードを強調
   state='modesel'; music(false); snd('coin');
   const lbl=document.getElementById('msStageLabel');
-  if(lbl) lbl.textContent = (gate.label||'ぼうけん') + ' にいくよ';
-  // いま選んでいるモードを分かりやすく（枠を太く）
-  const n=document.getElementById('msNormal'), h=document.getElementById('msHard');
-  if(n) n.style.outline = SAVE.heart1 ? 'none' : '4px solid #e8a200';
-  if(h) h.style.outline = SAVE.heart1 ? '4px solid #c23147' : 'none';
+  if(lbl) lbl.textContent = (pendingGate&&pendingGate.label||'ぼうけん') + ' にいくよ';
+  const cur = SAVE.timeAttack ? 'time' : (SAVE.heart1 ? 'hard' : 'normal');
+  const n=document.getElementById('msNormal'), h=document.getElementById('msHard'), t=document.getElementById('msTime');
+  if(n) n.style.outline = cur==='normal' ? '4px solid #e8a200' : 'none';
+  if(h) h.style.outline = cur==='hard'   ? '4px solid #c23147' : 'none';
+  if(t) t.style.outline = cur==='time'   ? '4px solid #2b8a9a' : 'none';
+  if(taSelEl) taSelEl.classList.add('hidden');
   if(modeSelEl) modeSelEl.classList.remove('hidden');
 }
-function chooseMode(hard){
-  SAVE.heart1 = !!hard; saveData();
-  const g=pendingGate; pendingGate=null;
+function chooseMode(mode){   // mode: 'normal' | 'hard' | 'time'
+  if(mode==='time'){ openTaSelect(); return; }   // タイムアタックは2枚目（タイマー種類）へ
+  SAVE.heart1=(mode==='hard'); SAVE.timeAttack=false; SAVE.taLimit=false; saveData();
+  enterPendingStage();
+}
+// タイムアタックの中の選択（タイマーだけ / せいげんじかん）
+function openTaSelect(){
+  snd('coin');
+  const t1=document.getElementById('taFree'), t2=document.getElementById('taLimit');
+  if(t1) t1.style.outline = SAVE.taLimit ? 'none' : '4px solid #3fa0ab';
+  if(t2) t2.style.outline = SAVE.taLimit ? '4px solid #c23147' : 'none';
   if(modeSelEl) modeSelEl.classList.add('hidden');
-  // 選んだ難易度の満タンで開始（keepHp=false）。村のHPは引き継がない＝モード切替でも必ず満タン。
+  if(taSelEl) taSelEl.classList.remove('hidden');
+}
+function chooseTa(limit){   // limit: false=タイマーだけ / true=せいげんじかん
+  SAVE.heart1=false; SAVE.timeAttack=true; SAVE.taLimit=!!limit; saveData();
+  if(taSelEl) taSelEl.classList.add('hidden');
+  enterPendingStage();
+}
+function enterPendingStage(){   // 選んだモードの満タンで開始（keepHp=false）
+  const g=pendingGate; pendingGate=null;
   if(g) loadScene(g.to, g.spawnX, false, g.stage);
 }
 function closeModeSelect(){   // もどる：ステージに入らず村へ
   pendingGate=null;
   if(modeSelEl) modeSelEl.classList.add('hidden');
+  if(taSelEl) taSelEl.classList.add('hidden');
   state='play'; music(true);
 }
-{ const n=document.getElementById('msNormal'), h=document.getElementById('msHard'), b=document.getElementById('msBack');
-  if(n) n.onclick=()=>chooseMode(false);
-  if(h) h.onclick=()=>chooseMode(true);
-  if(b) b.onclick=closeModeSelect; }
+{ const n=document.getElementById('msNormal'), h=document.getElementById('msHard'),
+      t=document.getElementById('msTime'), b=document.getElementById('msBack');
+  if(n) n.onclick=()=>chooseMode('normal');
+  if(h) h.onclick=()=>chooseMode('hard');
+  if(t) t.onclick=()=>chooseMode('time');
+  if(b) b.onclick=closeModeSelect;
+  const f=document.getElementById('taFree'), l=document.getElementById('taLimit'), tb=document.getElementById('taBack');
+  if(f) f.onclick=()=>chooseTa(false);
+  if(l) l.onclick=()=>chooseTa(true);
+  if(tb) tb.onclick=showModeSel; }   // タイムアタックのもどる→モード選択へ
 
 // ---------- デバッグ用フック（?dev の時のみ） ----------
 if(location.search.includes('dev')){
