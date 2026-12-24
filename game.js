@@ -1108,8 +1108,7 @@ function drawWorld(){
     if(a){ ctx.save(); ctx.globalAlpha=0.6+0.4*Math.sin(time*6); ctx.fillStyle='#ffd23f';
       ctx.beginPath(); ctx.arc((goal.x+goal.w/2), goal.y+goal.h/2, 90,0,7); ctx.fill(); ctx.restore(); }
   }
-  // 冒険スタート時の応援メッセージ
-  if(pl && scene==='stage' && time<4.5){ bubble(pl.x+pl.w/2, pl.y-8, 'いけ！ '+curChar().name+'！'); }
+  // （冒険スタート時のセリフは削除：キャラが自分に「いけ！」と言うのが変なため）
 
   // 弾
   projectiles.forEach(p=>{
@@ -1451,7 +1450,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v23';
+const APP_VERSION='v24';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
