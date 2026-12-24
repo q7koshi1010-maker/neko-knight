@@ -568,7 +568,8 @@ let taTime=0, taClearTime=0, taNewRecord=false, timeUp=false;
 
 // シーンを読み込み、プレイヤーを配置。keepHp=前シーンのHPを引き継ぐ
 function loadScene(name, spawnX, keepHp, stageN){
-  const hp = keepHp && pl ? pl.hp : startMaxHp();
+  // 村(拠点)に入るときは必ずHP満タンにもどす。ステージだけ keepHp を見る。
+  const hp = (name!=='village' && keepHp && pl) ? pl.hp : startMaxHp();
   if(name==='village') buildVillage(); else buildStage(stageN||1);
   pl=newPlayer(); pl.x=spawnX; pl.spawnX=spawnX; pl.spawnY=pl.y; pl.maxhp=startMaxHp(); pl.hp=Math.min(hp, pl.maxhp);
   cam=Math.max(0,Math.min(Math.max(0,levelW-VW), spawnX-VW*0.38));
@@ -1450,7 +1451,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v24';
+const APP_VERSION='v25';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
