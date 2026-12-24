@@ -66,14 +66,18 @@
     color:#fff; background:#6a8fbf; border:none; border-radius:34px; cursor:pointer;
     box-shadow:0 4px 0 #4a6c96; }
   .ov2:active { transform:translateY(2px); box-shadow:0 2px 0 #4a6c96; }
-  /* むずかしさ選択（ステージ入場前） */
-  #modeSel, #taSel { position:absolute; inset:0; z-index:7; display:flex; align-items:center; justify-content:center;
+  /* むずかしさ選択（ステージ入場前）・アカウント選択 */
+  #modeSel, #taSel, #acctSel { position:absolute; inset:0; z-index:7; display:flex; align-items:center; justify-content:center;
     background:rgba(30,32,40,.6); backdrop-filter:blur(3px); padding:20px; }
-  #modeSel.hidden, #taSel.hidden { display:none; }
-  #modeSel .msbox, #taSel .msbox { background:#fff8ec; border:4px solid #4a3728; border-radius:22px; padding:22px 20px;
+  #modeSel.hidden, #taSel.hidden, #acctSel.hidden { display:none; }
+  #modeSel .msbox, #taSel .msbox, #acctSel .msbox { background:#fff8ec; border:4px solid #4a3728; border-radius:22px; padding:22px 20px;
     text-align:center; max-width:min(92vw,440px); box-shadow:0 12px 40px rgba(0,0,0,.35); }
-  #modeSel h2, #taSel h2 { margin:0 0 4px; color:#4a3728; font-size:clamp(20px,5vw,28px); }
-  #modeSel .mssub, #taSel .mssub { color:#a86e12; font-size:14px; margin:0 0 16px; }
+  #modeSel h2, #taSel h2, #acctSel h2 { margin:0 0 4px; color:#4a3728; font-size:clamp(20px,5vw,28px); }
+  #modeSel .mssub, #taSel .mssub, #acctSel .mssub { color:#a86e12; font-size:14px; margin:0 0 16px; }
+  #acctSel #acctNameInput { width:100%; box-sizing:border-box; margin:10px 0; padding:14px; font-size:20px; font-weight:800;
+    text-align:center; color:#4a3728; background:#fff; border:3px solid #d9a84a; border-radius:16px; }
+  .acctlabel { font-size:18px; font-weight:800; color:#ffe08a; margin:4px 0 2px;
+    text-shadow:0 2px 0 #4a3728; min-height:22px; }
   .msbtn { display:block; width:100%; margin:10px 0; padding:15px; font-size:clamp(17px,4vw,21px); font-weight:800;
     color:#4a3728; background:#ffe08a; border:none; border-radius:18px; cursor:pointer; box-shadow:0 4px 0 #d9a84a; }
   .msbtn span { display:block; font-size:12px; font-weight:600; opacity:.75; margin-top:4px; }
@@ -157,7 +161,9 @@
   <div id="overlay">
     <h1>ネコの騎士のぼうけん</h1>
     <p>星をあつめ、モンスターをかわして<br>死神（しにがみ）ボスをたおそう！</p>
+    <div id="acctLabel" class="acctlabel"></div>
     <button id="startBtn">▶ スタート</button>
+    <button class="ov2 js-switch-acct">👤 プレイヤーをかえる</button>
     <button class="ov2 js-update">🔄 さいしんに こうしん</button>
     <div class="keys">← → 移動 ／ Space・↑ ジャンプ ／ J 攻撃 ／ K・↓ ガード ／ B ばくだん ／ P ポーズ ／ R リスタート</div>
   </div>
@@ -186,6 +192,19 @@
       <button class="msback" id="taBack">← もどる</button>
     </div>
   </div>
+  <div id="acctSel" class="hidden">
+    <div class="msbox">
+      <h2>だれが あそぶ？</h2>
+      <p class="mssub">じぶんの なまえを えらんでね</p>
+      <div id="acctList"></div>
+      <button class="msbtn" id="acctNewBtn">➕ あたらしく つくる</button>
+      <div id="acctNewRow" style="display:none">
+        <input id="acctNameInput" type="text" maxlength="8" placeholder="なまえ（8もじまで）" autocomplete="off" autocapitalize="off" autocorrect="off" />
+        <button class="msbtn time" id="acctCreateBtn">けってい</button>
+        <button class="msback" id="acctCancelBtn">やめる</button>
+      </div>
+    </div>
+  </div>
   <div id="rotate"><div class="rico">📱</div><div class="rtxt">iPadを よこむきに してね</div></div>
 </div></div>
 <script>
@@ -197,8 +216,8 @@
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 </script>
-<script src="assets.js?v=25"></script>
-<script src="audio.js?v=25"></script>
-<script src="game.js?v=25"></script>
+<script src="assets.js?v=26"></script>
+<script src="audio.js?v=26"></script>
+<script src="game.js?v=26"></script>
 </body>
 </html>

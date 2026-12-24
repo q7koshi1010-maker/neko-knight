@@ -102,49 +102,70 @@ function ready(){
   if(!started){ started=true; requestAnimationFrame(loop); }
 }
 
+// ---------- アカウント（1台のiPadで、ひとりずつ別々のセーブであそべる） ----------
+// セーブは「acct:<なまえ>:<キー>」でアカウントごとに分けて保存する。nekoMute(音)は端末ぜんたいの設定なので分けない。
+let curAccount = localStorage.getItem('nekoCurrentAccount') || '';
+function AK(key){ return 'acct:'+curAccount+':'+key; }
+function listAccounts(){ try{ const a=JSON.parse(localStorage.getItem('nekoAccountList')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function saveAccountList(a){ localStorage.setItem('nekoAccountList', JSON.stringify(a)); }
+const SAVE_KEYS=['nekoStars','nekoUnlocked','nekoChar','nekoCleared1','nekoCleared2','nekoCleared3','nekoCleared4','nekoWeapon','nekoWeapons','nekoBoots','nekoBootsOn','nekoHelmets','nekoHelmetOn','nekoBombs','nekoBombOn','nekoHeart1','nekoTimeAttack','nekoTaLimit','nekoClearAll','nekoBest1','nekoBest2','nekoBest3','nekoBest4','nekoTimes1','nekoTimes2','nekoTimes3','nekoTimes4'];
+// むかしの版（アカウント無し）のセーブを、さいしょのアカウント「プレイヤー1」に引き継ぐ（1回だけ）
+(function migrateOldSave(){
+  if(localStorage.getItem('nekoAccountList')!==null) return;   // もう移行ずみ
+  const hasOld = SAVE_KEYS.some(k=>localStorage.getItem(k)!==null);
+  if(hasOld){
+    const name='プレイヤー1';
+    SAVE_KEYS.forEach(k=>{ const v=localStorage.getItem(k); if(v!==null) localStorage.setItem('acct:'+name+':'+k, v); });
+    saveAccountList([name]); localStorage.setItem('nekoCurrentAccount', name); curAccount=name;
+  } else { saveAccountList([]); }
+})();
+
 // ---------- セーブデータ（星の貯金・解放キャラ・選択キャラ） ----------
-const SAVE = {
-  stars: Math.max(0, parseInt(localStorage.getItem('nekoStars')||'0',10)||0),
-  unlocked: (()=>{ try{ const a=JSON.parse(localStorage.getItem('nekoUnlocked')||'["cat"]'); return Array.isArray(a)&&a.length?a:['cat']; }catch(e){ return ['cat']; } })(),
-  char: localStorage.getItem('nekoChar')||'cat',
-  cleared1: localStorage.getItem('nekoCleared1')==='1',   // ステージ1クリア済み
-  cleared2: localStorage.getItem('nekoCleared2')==='1',   // ステージ2クリア済み
-  cleared3: localStorage.getItem('nekoCleared3')==='1',   // ステージ3クリア済み
-  cleared4: localStorage.getItem('nekoCleared4')==='1',   // ステージ4クリア済み
-  weapon: localStorage.getItem('nekoWeapon')||'sword',    // 装備中の武器
-  weapons: (()=>{ try{ const a=JSON.parse(localStorage.getItem('nekoWeapons')||'["sword"]'); return Array.isArray(a)&&a.length?a:['sword']; }catch(e){ return ['sword']; } })(),
-  boots: localStorage.getItem('nekoBoots')==='1',                                  // ジャンプ靴（高ジャンプ＋二段ジャンプ）を持っている
-  bootsOn: localStorage.getItem('nekoBootsOn')!==null ? localStorage.getItem('nekoBootsOn')==='1' : localStorage.getItem('nekoBoots')==='1', // いま靴を履いているか（持っていれば付け外し可能・既存の靴持ちは履いた状態から）
-  helmets: Math.max(0, parseInt(localStorage.getItem('nekoHelmets')||'0',10)||0),  // 使いすてヘルメットの在庫数（もっている総数）
-  helmetOn: localStorage.getItem('nekoHelmetOn')==='1',                            // いまヘルメットを1つ装備しているか（同時に装備できるのは1つだけ）
-  bombs: Math.max(0, parseInt(localStorage.getItem('nekoBombs')||'0',10)||0),      // 使いすて爆弾の在庫数（もっている総数）
-  bombOn: localStorage.getItem('nekoBombOn')==='1',                                // いま爆弾を1つ装備しているか（ステージには1つだけ持ち込める）
-  heart1: localStorage.getItem('nekoHeart1')==='1',                                // ハート1モード（最初からハートが1つだけの むずかしいモード）
-  timeAttack: localStorage.getItem('nekoTimeAttack')==='1',                        // タイムアタックモード（クリアまでの時間を計る）
-  taLimit: localStorage.getItem('nekoTaLimit')==='1',                              // タイムアタックの「せいげんじかん」サブモード（時間をすぎたらゲームオーバー）
-  clearAll: localStorage.getItem('nekoClearAll')==='1'                             // てきぜんぶモード（全部の敵を倒さないとゴールが出ない）
-};
+const SAVE = {};
+function loadSave(){   // いまのアカウント(curAccount)のセーブを SAVE に読み込む
+  const g=(k,d)=>{ const v=localStorage.getItem(AK(k)); return v===null?d:v; };
+  SAVE.stars = Math.max(0, parseInt(g('nekoStars','0'),10)||0);
+  try{ const a=JSON.parse(g('nekoUnlocked','["cat"]')); SAVE.unlocked=Array.isArray(a)&&a.length?a:['cat']; }catch(e){ SAVE.unlocked=['cat']; }
+  SAVE.char = g('nekoChar','cat');
+  SAVE.cleared1=g('nekoCleared1','0')==='1'; SAVE.cleared2=g('nekoCleared2','0')==='1';
+  SAVE.cleared3=g('nekoCleared3','0')==='1'; SAVE.cleared4=g('nekoCleared4','0')==='1';
+  SAVE.weapon = g('nekoWeapon','sword');
+  try{ const a=JSON.parse(g('nekoWeapons','["sword"]')); SAVE.weapons=Array.isArray(a)&&a.length?a:['sword']; }catch(e){ SAVE.weapons=['sword']; }
+  SAVE.boots = g('nekoBoots','0')==='1';
+  SAVE.bootsOn = localStorage.getItem(AK('nekoBootsOn'))!==null ? g('nekoBootsOn','0')==='1' : SAVE.boots;
+  SAVE.helmets = Math.max(0, parseInt(g('nekoHelmets','0'),10)||0);
+  SAVE.helmetOn = g('nekoHelmetOn','0')==='1';
+  SAVE.bombs = Math.max(0, parseInt(g('nekoBombs','0'),10)||0);
+  SAVE.bombOn = g('nekoBombOn','0')==='1';
+  SAVE.heart1 = g('nekoHeart1','0')==='1';
+  SAVE.timeAttack = g('nekoTimeAttack','0')==='1';
+  SAVE.taLimit = g('nekoTaLimit','0')==='1';
+  SAVE.clearAll = g('nekoClearAll','0')==='1';
+  if(!weaponOwned(SAVE.weapon)) SAVE.weapon='sword';
+}
 const TA_LIMIT = 50;   // せいげんじかんモードの せいげん秒数（ももか決定）
 function saveData(){
-  localStorage.setItem('nekoStars', String(SAVE.stars));
-  localStorage.setItem('nekoUnlocked', JSON.stringify(SAVE.unlocked));
-  localStorage.setItem('nekoChar', SAVE.char);
-  localStorage.setItem('nekoCleared1', SAVE.cleared1?'1':'0');
-  localStorage.setItem('nekoCleared2', SAVE.cleared2?'1':'0');
-  localStorage.setItem('nekoCleared3', SAVE.cleared3?'1':'0');
-  localStorage.setItem('nekoCleared4', SAVE.cleared4?'1':'0');
-  localStorage.setItem('nekoWeapon', SAVE.weapon);
-  localStorage.setItem('nekoWeapons', JSON.stringify(SAVE.weapons));
-  localStorage.setItem('nekoBoots', SAVE.boots?'1':'0');
-  localStorage.setItem('nekoBootsOn', SAVE.bootsOn?'1':'0');
-  localStorage.setItem('nekoHelmets', String(SAVE.helmets));
-  localStorage.setItem('nekoHelmetOn', SAVE.helmetOn?'1':'0');
-  localStorage.setItem('nekoBombs', String(SAVE.bombs));
-  localStorage.setItem('nekoBombOn', SAVE.bombOn?'1':'0');
-  localStorage.setItem('nekoHeart1', SAVE.heart1?'1':'0');
-  localStorage.setItem('nekoTimeAttack', SAVE.timeAttack?'1':'0');
-  localStorage.setItem('nekoTaLimit', SAVE.taLimit?'1':'0');
-  localStorage.setItem('nekoClearAll', SAVE.clearAll?'1':'0');
+  if(!curAccount) return;   // アカウント未選択のときは保存しない（ゲスト状態を汚さない）
+  const s=(k,v)=>localStorage.setItem(AK(k), v);
+  s('nekoStars', String(SAVE.stars));
+  s('nekoUnlocked', JSON.stringify(SAVE.unlocked));
+  s('nekoChar', SAVE.char);
+  s('nekoCleared1', SAVE.cleared1?'1':'0');
+  s('nekoCleared2', SAVE.cleared2?'1':'0');
+  s('nekoCleared3', SAVE.cleared3?'1':'0');
+  s('nekoCleared4', SAVE.cleared4?'1':'0');
+  s('nekoWeapon', SAVE.weapon);
+  s('nekoWeapons', JSON.stringify(SAVE.weapons));
+  s('nekoBoots', SAVE.boots?'1':'0');
+  s('nekoBootsOn', SAVE.bootsOn?'1':'0');
+  s('nekoHelmets', String(SAVE.helmets));
+  s('nekoHelmetOn', SAVE.helmetOn?'1':'0');
+  s('nekoBombs', String(SAVE.bombs));
+  s('nekoBombOn', SAVE.bombOn?'1':'0');
+  s('nekoHeart1', SAVE.heart1?'1':'0');
+  s('nekoTimeAttack', SAVE.timeAttack?'1':'0');
+  s('nekoTaLimit', SAVE.taLimit?'1':'0');
+  s('nekoClearAll', SAVE.clearAll?'1':'0');
 }
 // このモードでの最大ハート数（ハート1モードなら1、ふつうは3）
 function startMaxHp(){ return SAVE.heart1 ? 1 : 3; }
@@ -181,8 +202,8 @@ const WEAPONS = {
 };
 const WEAPON_ORDER = ['none','sword','gun','axe','bat','wand','hammer','bow'];
 function weaponOwned(id){ return WEAPONS[id] && (WEAPONS[id].cost===0 || SAVE.weapons.indexOf(id)>=0); }
-// 装備中の武器が無効なら「けん」に戻す（cost0の武器は常に所持扱い）
-if(!weaponOwned(SAVE.weapon)) SAVE.weapon='sword';
+// いまのアカウントのセーブを読み込む（WEAPONS定義のあとなので weaponOwned を安全に使える）
+loadSave();
 function curWeapon(){ return WEAPONS[SAVE.weapon]||WEAPONS.sword; }
 function bootsEquipped(){ return !!(SAVE.boots && SAVE.bootsOn); }   // ジャンプ靴：持っていて、かつ履いているとき 高ジャンプ＋二段ジャンプ
 function helmetWorn(){ return SAVE.helmetOn && SAVE.helmets>0; }   // ヘルメットを1つ装備中か
@@ -970,13 +991,13 @@ function win(){ if(state!=='play') return; music(false); snd('clear');
   if(SAVE.timeAttack){
     taClearTime=taTime;
     const t=+taClearTime.toFixed(2);
-    const tkey='nekoTimes'+stageNum;
+    const tkey=AK('nekoTimes'+stageNum);
     let times=[]; try{ times=JSON.parse(localStorage.getItem(tkey)||'[]'); if(!Array.isArray(times)) times=[]; }catch(e){ times=[]; }
     const prevBest = times.length ? times[0] : 0;
     taNewRecord = !(prevBest>0) || t<prevBest;   // いちばん速い＝1位更新か
     times.push(t); times.sort((a,b)=>a-b); times=times.slice(0,10);   // はやい順・上位10件だけ保存
     localStorage.setItem(tkey, JSON.stringify(times));
-    localStorage.setItem('nekoBest'+stageNum, times[0].toFixed(2));   // 互換のため最速も保存
+    localStorage.setItem(AK('nekoBest'+stageNum), times[0].toFixed(2));   // 互換のため最速も保存
   } else taNewRecord=false;
   if(stageNum===1) SAVE.cleared1=true; else if(stageNum===2) SAVE.cleared2=true;
   else if(stageNum===3) SAVE.cleared3=true; else if(stageNum===4) SAVE.cleared4=true; saveData();
@@ -1412,7 +1433,7 @@ function showOverlay(show,kind){
       timeHtml = `<p class="big">⏱ クリアタイム：<b>${taClearTime.toFixed(1)}</b> びょう</p>`
         + (taNewRecord ? `<p>🎉 しんきろく！ いままでで いちばん はやい！</p>` : '');
       // 「村へ」の下に出す：今までの自分のクリアタイムランキング（はやい順）
-      let times=[]; try{ times=JSON.parse(localStorage.getItem('nekoTimes'+lastCleared)||'[]'); }catch(e){}
+      let times=[]; try{ times=JSON.parse(localStorage.getItem(AK('nekoTimes'+lastCleared))||'[]'); }catch(e){}
       if(times.length){
         const now=+taClearTime.toFixed(2); let usedNow=false;
         const rows=times.slice(0,5).map((tm,i)=>{
@@ -1434,6 +1455,7 @@ function showOverlay(show,kind){
   else if(kind==='pause') html=`<h1>ポーズ中</h1><p>「つづける」を おしてね（P キーでもOK）</p>
     <button id="startBtn">▶ つづける</button>
     ${scene==='stage'?'<button id="retryBtn" class="ov2">🔄 やりなおす</button><button id="toVillageBtn" class="ov2">🏘 むらへもどる</button>':''}
+    <button class="ov2 js-switch-acct">👤 プレイヤーをかえる</button>
     <button class="ov2 js-update">🔄 さいしんに こうしん（${APP_VERSION}）</button>`;
   overlay.innerHTML=html;
   const b=document.getElementById('startBtn');
@@ -1451,7 +1473,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v25';
+const APP_VERSION='v26';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
@@ -1684,6 +1706,55 @@ function closeModeSelect(){   // もどる：ステージに入らず村へ
   if(l) l.onclick=()=>chooseTa(true);
   if(tb) tb.onclick=showModeSel; }   // タイムアタックのもどる→モード選択へ
 
+// ---------- アカウント選択（だれが あそぶ？） ----------
+const acctSelEl=document.getElementById('acctSel');
+function escAttr(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function renderAccountList(){
+  const el=document.getElementById('acctList'); if(!el) return;
+  const names=listAccounts();
+  if(!names.length){ el.innerHTML='<p class="mssub">まだ だれも いないよ。<br>「➕ あたらしく つくる」で つくってね。</p>'; return; }
+  el.innerHTML = names.map(n=>`<button class="msbtn acctpick" data-acct="${escAttr(n)}">👤 ${escAttr(n)}</button>`).join('');
+  el.querySelectorAll('.acctpick').forEach(b=>b.onclick=()=>selectAccount(b.dataset.acct));
+}
+function openAccountSelect(){
+  renderAccountList();
+  const row=document.getElementById('acctNewRow'), nb=document.getElementById('acctNewBtn');
+  if(row) row.style.display='none';
+  if(nb) nb.style.display='';
+  if(acctSelEl) acctSelEl.classList.remove('hidden');
+}
+function selectAccount(name){
+  curAccount=name; localStorage.setItem('nekoCurrentAccount', name);
+  loadSave();
+  if(acctSelEl) acctSelEl.classList.add('hidden');
+  updateAccountLabel();
+  if(state==='title'){ buildVillage(); pl=newPlayer(); pl.x=120; }   // タイトルのまま、見た目を新アカウントに
+  else { resetGame(); }                                              // プレイ中などから切替 → そのアカウントの村へ
+}
+function createAccount(){
+  const inp=document.getElementById('acctNameInput'); if(!inp) return;
+  let name=(inp.value||'').replace(/[:：]/g,'').trim().slice(0,8);
+  if(!name) name='プレイヤー'+(listAccounts().length+1);
+  const names=listAccounts();
+  if(names.indexOf(name)<0){ names.push(name); saveAccountList(names); }
+  inp.value='';
+  selectAccount(name);
+}
+function updateAccountLabel(){
+  const el=document.getElementById('acctLabel');
+  if(el) el.textContent = curAccount ? ('👤 '+curAccount) : '';
+}
+{ const nb=document.getElementById('acctNewBtn'), row=document.getElementById('acctNewRow'),
+      cb=document.getElementById('acctCreateBtn'), xb=document.getElementById('acctCancelBtn'),
+      inp=document.getElementById('acctNameInput');
+  if(nb) nb.onclick=()=>{ if(row) row.style.display=''; nb.style.display='none'; if(inp){ inp.value=''; try{inp.focus();}catch(e){} } };
+  if(cb) cb.onclick=createAccount;
+  if(xb) xb.onclick=()=>{ if(row) row.style.display='none'; if(nb) nb.style.display=''; };
+  if(inp) inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); createAccount(); } });
+}
+// タイトルやポーズの「プレイヤーをかえる」ボタン（あとから作られる物にも効くよう委譲）
+document.addEventListener('click', e=>{ if(e.target && e.target.closest && e.target.closest('.js-switch-acct')) openAccountSelect(); });
+
 // ---------- デバッグ用フック（?dev の時のみ） ----------
 if(location.search.includes('dev')){
   window.__g = {
@@ -1722,4 +1793,11 @@ if(location.search.includes('dev')){
 // ---------- 起動 ----------
 resize(); bindTouch(); buildVillage(); pl=newPlayer(); pl.x=120;
 loadArt();
+// アカウント：ひとりだけなら自動でそのアカウント、いなければ/ふくすうなら「だれが あそぶ？」を出す
+updateAccountLabel();
+(function(){ const names=listAccounts();
+  if(names.length===1 && !curAccount) curAccount=names[0];
+  if(names.length===1){ selectAccount(names[0]); }
+  else { openAccountSelect(); }
+})();
 })();
