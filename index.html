@@ -77,7 +77,21 @@
   #acctSel #acctNameInput { width:100%; box-sizing:border-box; margin:10px 0; padding:14px; font-size:20px; font-weight:800;
     text-align:center; color:#4a3728; background:#fff; border:3px solid #d9a84a; border-radius:16px; }
   .acctlabel { font-size:18px; font-weight:800; color:#ffe08a; margin:4px 0 2px;
-    text-shadow:0 2px 0 #4a3728; min-height:22px; }
+    text-shadow:0 2px 0 #4a3728; min-height:22px; display:flex; align-items:center; justify-content:center; gap:6px; }
+  /* アバター（まるいアイコン：背景色＋絵） */
+  .av { display:inline-flex; align-items:center; justify-content:center; width:1.5em; height:1.5em;
+    border-radius:50%; vertical-align:middle; border:2px solid rgba(0,0,0,.18); line-height:1; overflow:hidden; }
+  .av.sm { width:30px; height:30px; font-size:18px; border-width:2px; }
+  .av.big { width:76px; height:76px; font-size:40px; margin:2px auto 8px; border:3px solid #4a3728; }
+  .avchooser { margin:4px 0 10px; }
+  .avlabel { color:#a86e12; font-size:12px; font-weight:800; margin:8px 0 5px; }
+  .avrow { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+  .avsw { width:34px; height:34px; padding:0; border-radius:50%; border:3px solid #fff;
+    box-shadow:0 0 0 2px #cbb28a; cursor:pointer; }
+  .avsw.sel { box-shadow:0 0 0 3px #4a3728; transform:scale(1.12); }
+  .avic { width:42px; height:42px; padding:0; border-radius:12px; border:none; background:#fff;
+    box-shadow:0 0 0 2px #cbb28a; font-size:23px; cursor:pointer; }
+  .avic.sel { box-shadow:0 0 0 3px #4a3728; background:#ffe08a; }
   .msbtn { display:block; width:100%; margin:10px 0; padding:15px; font-size:clamp(17px,4vw,21px); font-weight:800;
     color:#4a3728; background:#ffe08a; border:none; border-radius:18px; cursor:pointer; box-shadow:0 4px 0 #d9a84a; }
   .msbtn span { display:block; font-size:12px; font-weight:600; opacity:.75; margin-top:4px; }
@@ -164,6 +178,7 @@
     <div id="acctLabel" class="acctlabel"></div>
     <button id="startBtn">▶ スタート</button>
     <button class="ov2 js-switch-acct">👤 プレイヤーをかえる</button>
+    <button class="ov2 js-edit-avatar">🎨 アイコンを きせかえ</button>
     <button class="ov2 js-update">🔄 さいしんに こうしん</button>
     <div class="keys">← → 移動 ／ Space・↑ ジャンプ ／ J 攻撃 ／ K・↓ ガード ／ B ばくだん ／ P ポーズ ／ R リスタート</div>
   </div>
@@ -200,6 +215,13 @@
       <button class="msbtn" id="acctNewBtn">➕ あたらしく つくる</button>
       <div id="acctNewRow" style="display:none">
         <input id="acctNameInput" type="text" maxlength="8" placeholder="なまえ（8もじまで）" autocomplete="off" autocapitalize="off" autocorrect="off" />
+        <div class="avchooser">
+          <div id="avPreview" class="av big"></div>
+          <div class="avlabel">はいけいの いろ</div>
+          <div id="avColors" class="avrow"></div>
+          <div class="avlabel">え を えらぶ</div>
+          <div id="avIcons" class="avrow"></div>
+        </div>
         <button class="msbtn time" id="acctCreateBtn">けってい</button>
         <button class="msback" id="acctCancelBtn">やめる</button>
       </div>
@@ -216,8 +238,8 @@
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 </script>
-<script src="assets.js?v=26"></script>
-<script src="audio.js?v=26"></script>
-<script src="game.js?v=26"></script>
+<script src="assets.js?v=27"></script>
+<script src="audio.js?v=27"></script>
+<script src="game.js?v=27"></script>
 </body>
 </html>

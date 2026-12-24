@@ -1473,7 +1473,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v26';
+const APP_VERSION='v27';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
@@ -1706,15 +1706,44 @@ function closeModeSelect(){   // もどる：ステージに入らず村へ
   if(l) l.onclick=()=>chooseTa(true);
   if(tb) tb.onclick=showModeSel; }   // タイムアタックのもどる→モード選択へ
 
-// ---------- アカウント選択（だれが あそぶ？） ----------
+// ---------- アカウント選択（だれが あそぶ？）＋アバター（まるいアイコン：背景色＋絵） ----------
 const acctSelEl=document.getElementById('acctSel');
+const AV_COLORS=['#ffd23f','#ff9f68','#ff6b8a','#c88cff','#5aa9ff','#4fd38a','#ff5d73','#b0bac4',
+  '#ff6b1a','#ff2ad4','#7a3fb0','#2bb3a3','#a0e000','#8a5a2b','#333a45','#ffffff'];
+const AV_ICONS=['🐱','🐶','🦭','🐧','🐼','🐰','🐆','🦄','🐸','🐥','🐢','🦖',
+  '⭐','🔥','👑','🌈','🍎','🍓','🍭','🍩','⚡','❤️','💎','🎀','😎','👻','🦋','🌸',
+  '🐻‍❄️','🐻','🦈','🪼','🐾','🦔','🐿️','🍀','🥞','🍔','🍟','🍮','🍯','🍰','🍣','🧋','🧸','🔰','🎵','🇯🇵'];
+let selColor=AV_COLORS[0], selIcon=AV_ICONS[0];
 function escAttr(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function getAvatar(name){ try{ const m=JSON.parse(localStorage.getItem('nekoAvatars')||'{}'); return (m&&m[name])||null; }catch(e){ return null; } }
+function setAvatar(name,av){ let m={}; try{ m=JSON.parse(localStorage.getItem('nekoAvatars')||'{}'); if(!m||typeof m!=='object') m={}; }catch(e){ m={}; } m[name]=av; localStorage.setItem('nekoAvatars',JSON.stringify(m)); }
+function avatarHtml(name,cls){ const a=getAvatar(name)||{color:'#b0bac4',icon:'🐱'}; return `<span class="av ${cls||''}" style="background:${a.color}">${a.icon||''}</span>`; }
 function renderAccountList(){
   const el=document.getElementById('acctList'); if(!el) return;
+  el.style.display='';
   const names=listAccounts();
   if(!names.length){ el.innerHTML='<p class="mssub">まだ だれも いないよ。<br>「➕ あたらしく つくる」で つくってね。</p>'; return; }
-  el.innerHTML = names.map(n=>`<button class="msbtn acctpick" data-acct="${escAttr(n)}">👤 ${escAttr(n)}</button>`).join('');
+  el.innerHTML = names.map(n=>`<button class="msbtn acctpick" data-acct="${escAttr(n)}">${avatarHtml(n,'sm')} ${escAttr(n)}</button>`).join('');
   el.querySelectorAll('.acctpick').forEach(b=>b.onclick=()=>selectAccount(b.dataset.acct));
+}
+// アバター選び（色＋絵）の中身を描く
+function renderChooser(){
+  const cp=document.getElementById('avColors'), ip=document.getElementById('avIcons'), pv=document.getElementById('avPreview');
+  if(cp){ cp.innerHTML=AV_COLORS.map(c=>`<button type="button" class="avsw${c===selColor?' sel':''}" data-c="${c}" style="background:${c}"></button>`).join('');
+    cp.querySelectorAll('.avsw').forEach(b=>b.onclick=()=>{ selColor=b.dataset.c; renderChooser(); }); }
+  if(ip){ ip.innerHTML=AV_ICONS.map(ic=>`<button type="button" class="avic${ic===selIcon?' sel':''}" data-i="${ic}">${ic}</button>`).join('');
+    ip.querySelectorAll('.avic').forEach(b=>b.onclick=()=>{ selIcon=b.dataset.i; renderChooser(); }); }
+  if(pv){ pv.style.background=selColor; pv.textContent=selIcon; }
+}
+function openCreateRow(editName){
+  const row=document.getElementById('acctNewRow'), nb=document.getElementById('acctNewBtn'), inp=document.getElementById('acctNameInput');
+  if(editName){ const a=getAvatar(editName)||{color:AV_COLORS[0],icon:AV_ICONS[0]}; selColor=a.color; selIcon=a.icon;
+    if(inp){ inp.value=editName; inp.readOnly=true; } }
+  else { selColor=AV_COLORS[(Math.random()*AV_COLORS.length)|0]; selIcon=AV_ICONS[(Math.random()*AV_ICONS.length)|0];
+    if(inp){ inp.value=''; inp.readOnly=false; } }
+  renderChooser();
+  if(row) row.style.display=''; if(nb) nb.style.display='none';
+  if(inp && !editName){ try{inp.focus();}catch(e){} }
 }
 function openAccountSelect(){
   renderAccountList();
@@ -1722,6 +1751,12 @@ function openAccountSelect(){
   if(row) row.style.display='none';
   if(nb) nb.style.display='';
   if(acctSelEl) acctSelEl.classList.remove('hidden');
+}
+function openAvatarEdit(){   // いまのアカウントのアイコンをきせかえ
+  if(!curAccount){ openAccountSelect(); return; }
+  if(acctSelEl) acctSelEl.classList.remove('hidden');
+  renderAccountList();
+  openCreateRow(curAccount);
 }
 function selectAccount(name){
   curAccount=name; localStorage.setItem('nekoCurrentAccount', name);
@@ -1731,29 +1766,33 @@ function selectAccount(name){
   if(state==='title'){ buildVillage(); pl=newPlayer(); pl.x=120; }   // タイトルのまま、見た目を新アカウントに
   else { resetGame(); }                                              // プレイ中などから切替 → そのアカウントの村へ
 }
-function createAccount(){
+function createAccount(){   // 新規作成＆アバター保存（きせかえのときも同じ：名前が既存なら足さず、アバターだけ更新）
   const inp=document.getElementById('acctNameInput'); if(!inp) return;
   let name=(inp.value||'').replace(/[:：]/g,'').trim().slice(0,8);
   if(!name) name='プレイヤー'+(listAccounts().length+1);
   const names=listAccounts();
   if(names.indexOf(name)<0){ names.push(name); saveAccountList(names); }
-  inp.value='';
+  setAvatar(name, {color:selColor, icon:selIcon});
+  inp.readOnly=false; inp.value='';
   selectAccount(name);
 }
 function updateAccountLabel(){
   const el=document.getElementById('acctLabel');
-  if(el) el.textContent = curAccount ? ('👤 '+curAccount) : '';
+  if(el) el.innerHTML = curAccount ? (avatarHtml(curAccount,'sm')+' '+escAttr(curAccount)) : '';
 }
 { const nb=document.getElementById('acctNewBtn'), row=document.getElementById('acctNewRow'),
       cb=document.getElementById('acctCreateBtn'), xb=document.getElementById('acctCancelBtn'),
       inp=document.getElementById('acctNameInput');
-  if(nb) nb.onclick=()=>{ if(row) row.style.display=''; nb.style.display='none'; if(inp){ inp.value=''; try{inp.focus();}catch(e){} } };
+  if(nb) nb.onclick=()=>openCreateRow(null);
   if(cb) cb.onclick=createAccount;
-  if(xb) xb.onclick=()=>{ if(row) row.style.display='none'; if(nb) nb.style.display=''; };
+  if(xb) xb.onclick=()=>{ if(inp) inp.readOnly=false; if(row) row.style.display='none'; if(nb) nb.style.display=''; };
   if(inp) inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); createAccount(); } });
 }
-// タイトルやポーズの「プレイヤーをかえる」ボタン（あとから作られる物にも効くよう委譲）
-document.addEventListener('click', e=>{ if(e.target && e.target.closest && e.target.closest('.js-switch-acct')) openAccountSelect(); });
+// タイトル/ポーズの「プレイヤーをかえる」「アイコンをきせかえ」（あとから作られる物にも効くよう委譲）
+document.addEventListener('click', e=>{ if(!e.target||!e.target.closest) return;
+  if(e.target.closest('.js-switch-acct')) openAccountSelect();
+  else if(e.target.closest('.js-edit-avatar')) openAvatarEdit();
+});
 
 // ---------- デバッグ用フック（?dev の時のみ） ----------
 if(location.search.includes('dev')){
