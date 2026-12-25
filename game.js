@@ -1456,6 +1456,7 @@ function showOverlay(show,kind){
     <button id="startBtn">▶ つづける</button>
     ${scene==='stage'?'<button id="retryBtn" class="ov2">🔄 やりなおす</button><button id="toVillageBtn" class="ov2">🏘 むらへもどる</button>':''}
     <button class="ov2 js-switch-acct">👤 プレイヤーをかえる</button>
+    <button class="ov2 js-edit-avatar">🎨 アイコンを きせかえ</button>
     <button class="ov2 js-update">🔄 さいしんに こうしん（${APP_VERSION}）</button>`;
   overlay.innerHTML=html;
   const b=document.getElementById('startBtn');
@@ -1473,7 +1474,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v28';
+const APP_VERSION='v29';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
@@ -1770,30 +1771,43 @@ function openAvatarEdit(){   // いまのアカウントのアイコンをきせ
   openCreateRow(curAccount);
 }
 function selectAccount(name){
+  const same = (name===curAccount);
   curAccount=name; localStorage.setItem('nekoCurrentAccount', name);
   loadSave();
   if(acctSelEl) acctSelEl.classList.add('hidden');
   updateAccountLabel();
+  if(same) return;                                                   // 同じ人を選んだだけ → ゲームはそのまま続行
   if(state==='title'){ buildVillage(); pl=newPlayer(); pl.x=120; }   // タイトルのまま、見た目を新アカウントに
   else { resetGame(); }                                              // プレイ中などから切替 → そのアカウントの村へ
+}
+function closeAcctPanel(){   // きせかえ/新規の入力パネルと一覧オーバーレイを閉じる
+  const row=document.getElementById('acctNewRow'), nb=document.getElementById('acctNewBtn'),
+        inp=document.getElementById('acctNameInput');
+  if(inp){ inp.readOnly=false; inp.value=''; }
+  if(row) row.style.display='none'; if(nb) nb.style.display='';
+  if(acctSelEl) acctSelEl.classList.add('hidden');
 }
 function createAccount(){   // 新規作成＆アバター保存。きせかえのとき名前を変えたら記録ごと引っ越し
   const inp=document.getElementById('acctNameInput'); if(!inp) return;
   let name=(inp.value||'').replace(/[:：]/g,'').trim().slice(0,8);
   const editing=editingAccount;
-  if(editing){
+  if(editing){   // きせかえ（アイコン・名前）：ゲームはそのまま、村にも戻さない
     if(!name) name=editing;                                 // からっぽ → 元の名前のまま
     if(name!==editing && listAccounts().indexOf(name)>=0){   // ほかの人と同じ名前はダメ
       alert('その なまえは もう いるよ🐱\nべつの なまえに してね'); return;
     }
-    if(name!==editing) renameAccount(editing, name);
+    if(name!==editing){ renameAccount(editing, name); loadSave(); }
     setAvatar(name, {color:selColor, icon:selIcon});
-  } else {
-    if(!name) name='プレイヤー'+(listAccounts().length+1);
-    const names=listAccounts();
-    if(names.indexOf(name)<0){ names.push(name); saveAccountList(names); }
-    setAvatar(name, {color:selColor, icon:selIcon});
+    editingAccount='';
+    closeAcctPanel();
+    updateAccountLabel();   // タイトルのラベルを更新（ポーズ中は何もしない）
+    return;
   }
+  // 新規作成 → そのアカウントに切り替え
+  if(!name) name='プレイヤー'+(listAccounts().length+1);
+  const names=listAccounts();
+  if(names.indexOf(name)<0){ names.push(name); saveAccountList(names); }
+  setAvatar(name, {color:selColor, icon:selIcon});
   editingAccount='';
   inp.readOnly=false; inp.value='';
   selectAccount(name);
@@ -1804,10 +1818,12 @@ function updateAccountLabel(){
 }
 { const nb=document.getElementById('acctNewBtn'), row=document.getElementById('acctNewRow'),
       cb=document.getElementById('acctCreateBtn'), xb=document.getElementById('acctCancelBtn'),
+      clo=document.getElementById('acctCloseBtn'),
       inp=document.getElementById('acctNameInput');
   if(nb) nb.onclick=()=>openCreateRow(null);
   if(cb) cb.onclick=createAccount;
   if(xb) xb.onclick=()=>{ editingAccount=''; if(inp){ inp.readOnly=false; inp.value=''; } if(row) row.style.display='none'; if(nb) nb.style.display=''; };
+  if(clo) clo.onclick=()=>{ editingAccount=''; closeAcctPanel(); };   // ✕ とじる → オーバーレイを閉じる（えらばない）
   if(inp) inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); createAccount(); } });
 }
 // タイトル/ポーズの「プレイヤーをかえる」「アイコンをきせかえ」（あとから作られる物にも効くよう委譲）
