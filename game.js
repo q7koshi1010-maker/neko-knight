@@ -1473,7 +1473,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v27';
+const APP_VERSION='v28';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
@@ -1714,9 +1714,19 @@ const AV_ICONS=['🐱','🐶','🦭','🐧','🐼','🐰','🐆','🦄','🐸','
   '⭐','🔥','👑','🌈','🍎','🍓','🍭','🍩','⚡','❤️','💎','🎀','😎','👻','🦋','🌸',
   '🐻‍❄️','🐻','🦈','🪼','🐾','🦔','🐿️','🍀','🥞','🍔','🍟','🍮','🍯','🍰','🍣','🧋','🧸','🔰','🎵','🇯🇵'];
 let selColor=AV_COLORS[0], selIcon=AV_ICONS[0];
+let editingAccount='';   // きせかえ中のアカウント名（新規作成なら ''）
 function escAttr(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function getAvatar(name){ try{ const m=JSON.parse(localStorage.getItem('nekoAvatars')||'{}'); return (m&&m[name])||null; }catch(e){ return null; } }
 function setAvatar(name,av){ let m={}; try{ m=JSON.parse(localStorage.getItem('nekoAvatars')||'{}'); if(!m||typeof m!=='object') m={}; }catch(e){ m={}; } m[name]=av; localStorage.setItem('nekoAvatars',JSON.stringify(m)); }
+function renameAccount(oldName,newName){   // 名前を変える：星やクリア記録もいっしょに引っ越し
+  if(oldName===newName) return;
+  SAVE_KEYS.forEach(k=>{ const src='acct:'+oldName+':'+k, v=localStorage.getItem(src);
+    if(v!==null){ localStorage.setItem('acct:'+newName+':'+k, v); localStorage.removeItem(src); } });
+  const names=listAccounts(); const i=names.indexOf(oldName); if(i>=0){ names[i]=newName; saveAccountList(names); }
+  let m={}; try{ m=JSON.parse(localStorage.getItem('nekoAvatars')||'{}'); }catch(e){ m={}; }
+  if(m&&m[oldName]){ m[newName]=m[oldName]; delete m[oldName]; localStorage.setItem('nekoAvatars',JSON.stringify(m)); }
+  if(curAccount===oldName){ curAccount=newName; localStorage.setItem('nekoCurrentAccount',newName); }
+}
 function avatarHtml(name,cls){ const a=getAvatar(name)||{color:'#b0bac4',icon:'🐱'}; return `<span class="av ${cls||''}" style="background:${a.color}">${a.icon||''}</span>`; }
 function renderAccountList(){
   const el=document.getElementById('acctList'); if(!el) return;
@@ -1736,14 +1746,15 @@ function renderChooser(){
   if(pv){ pv.style.background=selColor; pv.textContent=selIcon; }
 }
 function openCreateRow(editName){
+  editingAccount = editName || '';
   const row=document.getElementById('acctNewRow'), nb=document.getElementById('acctNewBtn'), inp=document.getElementById('acctNameInput');
   if(editName){ const a=getAvatar(editName)||{color:AV_COLORS[0],icon:AV_ICONS[0]}; selColor=a.color; selIcon=a.icon;
-    if(inp){ inp.value=editName; inp.readOnly=true; } }
+    if(inp){ inp.value=editName; inp.readOnly=false; } }
   else { selColor=AV_COLORS[(Math.random()*AV_COLORS.length)|0]; selIcon=AV_ICONS[(Math.random()*AV_ICONS.length)|0];
     if(inp){ inp.value=''; inp.readOnly=false; } }
   renderChooser();
   if(row) row.style.display=''; if(nb) nb.style.display='none';
-  if(inp && !editName){ try{inp.focus();}catch(e){} }
+  if(inp){ try{inp.focus();}catch(e){} }
 }
 function openAccountSelect(){
   renderAccountList();
@@ -1766,13 +1777,24 @@ function selectAccount(name){
   if(state==='title'){ buildVillage(); pl=newPlayer(); pl.x=120; }   // タイトルのまま、見た目を新アカウントに
   else { resetGame(); }                                              // プレイ中などから切替 → そのアカウントの村へ
 }
-function createAccount(){   // 新規作成＆アバター保存（きせかえのときも同じ：名前が既存なら足さず、アバターだけ更新）
+function createAccount(){   // 新規作成＆アバター保存。きせかえのとき名前を変えたら記録ごと引っ越し
   const inp=document.getElementById('acctNameInput'); if(!inp) return;
   let name=(inp.value||'').replace(/[:：]/g,'').trim().slice(0,8);
-  if(!name) name='プレイヤー'+(listAccounts().length+1);
-  const names=listAccounts();
-  if(names.indexOf(name)<0){ names.push(name); saveAccountList(names); }
-  setAvatar(name, {color:selColor, icon:selIcon});
+  const editing=editingAccount;
+  if(editing){
+    if(!name) name=editing;                                 // からっぽ → 元の名前のまま
+    if(name!==editing && listAccounts().indexOf(name)>=0){   // ほかの人と同じ名前はダメ
+      alert('その なまえは もう いるよ🐱\nべつの なまえに してね'); return;
+    }
+    if(name!==editing) renameAccount(editing, name);
+    setAvatar(name, {color:selColor, icon:selIcon});
+  } else {
+    if(!name) name='プレイヤー'+(listAccounts().length+1);
+    const names=listAccounts();
+    if(names.indexOf(name)<0){ names.push(name); saveAccountList(names); }
+    setAvatar(name, {color:selColor, icon:selIcon});
+  }
+  editingAccount='';
   inp.readOnly=false; inp.value='';
   selectAccount(name);
 }
@@ -1785,7 +1807,7 @@ function updateAccountLabel(){
       inp=document.getElementById('acctNameInput');
   if(nb) nb.onclick=()=>openCreateRow(null);
   if(cb) cb.onclick=createAccount;
-  if(xb) xb.onclick=()=>{ if(inp) inp.readOnly=false; if(row) row.style.display='none'; if(nb) nb.style.display=''; };
+  if(xb) xb.onclick=()=>{ editingAccount=''; if(inp){ inp.readOnly=false; inp.value=''; } if(row) row.style.display='none'; if(nb) nb.style.display=''; };
   if(inp) inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); createAccount(); } });
 }
 // タイトル/ポーズの「プレイヤーをかえる」「アイコンをきせかえ」（あとから作られる物にも効くよう委譲）
