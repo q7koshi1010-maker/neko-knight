@@ -175,10 +175,10 @@ if(SAVE.bombOn && SAVE.bombs<=0) SAVE.bombOn=false;         // 在庫ゼロな�
 // ---------- プレイアブル・キャラクター定義 ----------
 const CHARS = {
   cat:    {name:'ネコの騎士',        cost:0,   ds:104, keys:{idle:'catIdle', walk:'catWalk', attack:'catAttack', guard:'catGuard'}},
-  dog:    {name:'イヌの騎士',        cost:15,  ds:104, keys:{idle:'dogIdle', walk:'dogWalk', attack:'dogAttack', guard:'dogGuard'}},
+  dog:    {name:'イヌの騎士',        cost:100, ds:104, keys:{idle:'dogIdle', walk:'dogWalk', attack:'dogAttack', guard:'dogGuard'}},
   seal:   {name:'アザラシの魔法使い', cost:25,  ds:110, keys:{idle:'sealIdle',walk:'sealWalk',attack:'sealAttack',guard:'sealGuard'}},
-  penguin:{name:'ペンギン',          cost:150, ds:106, keys:{idle:'pengIdle',walk:'pengWalk',attack:'pengAttack',guard:'pengGuard'}},
-  panda:  {name:'パンダ',            cost:115, ds:108, keys:{idle:'pandaIdle',walk:'pandaWalk',attack:'pandaAttack',guard:'pandaGuard'}},
+  penguin:{name:'ペンギン',          cost:100, ds:106, keys:{idle:'pengIdle',walk:'pengWalk',attack:'pengAttack',guard:'pengGuard'}},
+  panda:  {name:'パンダ',            cost:100, ds:108, keys:{idle:'pandaIdle',walk:'pandaWalk',attack:'pandaAttack',guard:'pandaGuard'}},
   rabbit: {name:'ウサギ',            cost:130, ds:112, jump:1.5, desc:'ジャンプ力が1.5ばい', keys:{idle:'rabbitIdle',walk:'rabbitWalk',attack:'rabbitAttack',guard:'rabbitGuard'}},
   cheetah:{name:'チーター',          cost:130, ds:108, speed:1.7, desc:'足が1.7ばい はやい', keys:{idle:'cheetahIdle',walk:'cheetahWalk',attack:'cheetahAttack',guard:'cheetahGuard'}}
 };
@@ -1474,7 +1474,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v29';
+const APP_VERSION='v30';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
