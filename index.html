@@ -67,10 +67,11 @@
     box-shadow:0 4px 0 #4a6c96; }
   .ov2:active { transform:translateY(2px); box-shadow:0 2px 0 #4a6c96; }
   /* むずかしさ選択（ステージ入場前）・アカウント選択 */
-  #modeSel, #taSel, #acctSel { position:absolute; inset:0; z-index:7; display:flex; align-items:center; justify-content:center;
+  #modeSel, #taSel, #acctSel { position:absolute; inset:0; z-index:7; display:flex; align-items:flex-start; justify-content:center;
+    overflow-y:auto; -webkit-overflow-scrolling:touch;
     background:rgba(30,32,40,.6); backdrop-filter:blur(3px); padding:20px; }
   #modeSel.hidden, #taSel.hidden, #acctSel.hidden { display:none; }
-  #modeSel .msbox, #taSel .msbox, #acctSel .msbox { background:#fff8ec; border:4px solid #4a3728; border-radius:22px; padding:22px 20px;
+  #modeSel .msbox, #taSel .msbox, #acctSel .msbox { margin:auto; background:#fff8ec; border:4px solid #4a3728; border-radius:22px; padding:22px 20px;
     text-align:center; max-width:min(92vw,440px); box-shadow:0 12px 40px rgba(0,0,0,.35); }
   #modeSel h2, #taSel h2, #acctSel h2 { margin:0 0 4px; color:#4a3728; font-size:clamp(20px,5vw,28px); }
   #modeSel .mssub, #taSel .mssub, #acctSel .mssub { color:#a86e12; font-size:14px; margin:0 0 16px; }
@@ -239,8 +240,8 @@
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 </script>
-<script src="assets.js?v=30"></script>
-<script src="audio.js?v=30"></script>
-<script src="game.js?v=30"></script>
+<script src="assets.js?v=31"></script>
+<script src="audio.js?v=31"></script>
+<script src="game.js?v=31"></script>
 </body>
 </html>
