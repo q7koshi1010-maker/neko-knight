@@ -1314,9 +1314,21 @@ function bubble(x,y,text){
 function drawHUD(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const pad=14;
-  // ハート
+  // アカウントのアイコン（ハートの左）
+  const avA = ((typeof getAvatar==='function' && curAccount) ? getAvatar(curAccount) : null) || {color:'#b0bac4', icon:'🐱'};
+  const avD=34, avX=pad, avY=pad-1;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(avX+avD/2, avY+avD/2, avD/2, 0, 7);
+  ctx.fillStyle=avA.color||'#b0bac4'; ctx.fill();
+  ctx.lineWidth=3; ctx.strokeStyle='#4a3728'; ctx.stroke();
+  ctx.clip();                                    // はみ出さないように丸でクリップ
+  ctx.font='22px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(avA.icon||'', avX+avD/2, avY+avD/2+1);
+  ctx.restore();
+  // ハート（アイコンの右）
+  const heartX0 = pad + avD + 10;
   for(let i=0;i<pl?.maxhp;i++){
-    const x=pad+i*38, y=pad, s=32;
+    const x=heartX0+i*38, y=pad, s=32;
     if(IMG.heart && i<pl.hp) ctx.drawImage(IMG.heart,x,y,s,s);
     else { ctx.fillStyle=i<pl.hp?'#ff5d73':'rgba(255,255,255,.35)'; drawHeart(x+s/2,y+s/2+2,s*0.5); }
   }
@@ -1474,7 +1486,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v33';
+const APP_VERSION='v34';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
