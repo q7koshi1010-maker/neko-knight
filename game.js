@@ -917,7 +917,7 @@ function updateProjectiles(dt){
     if(p.t==='lightning'){ p.life-=dt; if(p.warn>0){p.warn-=dt;}
       else if(pl.inv<=0 && rectHit(pl,p)) hurt(1,0,null,true);  // 雷は上から＝盾で防げない
       return; }
-    p.life-=dt; if(p.t==='fireball' && !p.flat) p.vy+=GRAV*0.06*dt;  // ほぼ直進（軽い重力）。flat＝横だけ（重力なし）
+    p.life-=dt;  // すべてのたまは まっすぐ直進（重力で曲げない）。ななめに撃った向きはそのまま直線で飛ぶ
     p.x+=p.vx*dt; p.y+=p.vy*dt;
     if(pl.inv<=0 && overlap(pl,{x:p.x,y:p.y,w:p.w,h:p.h})){ hurt(1,p.vx>0?1:-1, p.x+p.w/2); p.life=0; }
     for(const s of solids){ if(!s.plat && rectHit(p,s)){ p.life=0; break; } }
@@ -1474,7 +1474,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v32';
+const APP_VERSION='v33';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
