@@ -192,20 +192,13 @@
     <div class="msbox">
       <h2>モードを えらぶ</h2>
       <p class="mssub" id="msStageLabel"></p>
-      <button class="msbtn" id="msNormal">😺 ふつう<span>ハートは 3つ</span></button>
-      <button class="msbtn hard" id="msHard">🔥 ハート1モード<span>ハート1つ・1ぱつでゲームオーバー</span></button>
-      <button class="msbtn time" id="msTime">⏱ タイムアタック<span>なんびょうでクリアできるかな？</span></button>
-      <button class="msbtn all" id="msAll">⚔️ かんぜんせいは<span>てきを ぜんぶたおさないと ゴールが出ない！</span></button>
+      <p class="mssub" style="margin-bottom:12px">すきなものを タップ（いくつでもOK）。なにも えらばなければ ふつう😺</p>
+      <button class="msbtn hard" id="msHard">🔥 ハート1こ<span>ハート1つ・1ぱつでゲームオーバー</span></button>
+      <button class="msbtn time" id="msTime">⏱ タイマーだけ<span>じかんを はかるよ</span></button>
+      <button class="msbtn hard" id="msLimit">⏳ せいげんじかん<span>50びょう いないに クリア！</span></button>
+      <button class="msbtn all" id="msAll">⚔️ かんぜんせいは<span>てきを ぜんぶたおすと ゴールが出る</span></button>
+      <button class="msbtn" id="msStart" style="background:#7fce4f;color:#1f3d12">▶ これで スタート</button>
       <button class="msback" id="msBack">← もどる</button>
-    </div>
-  </div>
-  <div id="taSel" class="hidden">
-    <div class="msbox">
-      <h2>タイムアタックの ルール</h2>
-      <p class="mssub">タイマーの しゅるいを えらぶよ</p>
-      <button class="msbtn time" id="taFree">⏱ タイマーだけ<span>じかんを はかるだけ・すぎても 大丈夫</span></button>
-      <button class="msbtn hard" id="taLimit">⏳ せいげんじかん<span>50びょう いないに クリア！ すぎたらゲームオーバー</span></button>
-      <button class="msback" id="taBack">← もどる</button>
     </div>
   </div>
   <div id="acctSel" class="hidden">
@@ -240,8 +233,8 @@
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 </script>
-<script src="assets.js?v=34"></script>
-<script src="audio.js?v=34"></script>
-<script src="game.js?v=34"></script>
+<script src="assets.js?v=38"></script>
+<script src="audio.js?v=38"></script>
+<script src="game.js?v=38"></script>
 </body>
 </html>

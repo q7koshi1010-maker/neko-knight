@@ -1400,10 +1400,11 @@ function drawHUD(){
   if(SAVE.clearAll && scene==='stage' && pl){
     const skipCloud = !bootsEquipped();   // 靴なしのときは雲(届かない)を数に入れない
     const left=enemies.filter(e=>!e.dead && !(skipCloud && e.type==='cloudEnemy')).length;
+    const ey = SAVE.timeAttack ? 104 : 70;   // タイマーも出てるときは その下の行に（重ならないように）
     ctx.textAlign='center'; ctx.font='800 28px sans-serif'; ctx.lineWidth=6; ctx.strokeStyle='#4a3728';
     ctx.fillStyle = left===0 ? '#7fce4f' : '#ffb3f0';
     const m = left===0 ? '✅ てき ぜんめつ！ ゴールへ！' : '👹 のこりのてき '+left;
-    ctx.strokeText(m,cv.width/dpr/2,70); ctx.fillText(m,cv.width/dpr/2,70);
+    ctx.strokeText(m,cv.width/dpr/2,ey); ctx.fillText(m,cv.width/dpr/2,ey);
     ctx.textAlign='left'; }
   // 下部ヒント（かじ屋・ゲート等）
   if(hint){ ctx.textAlign='center'; ctx.font='800 22px sans-serif'; ctx.lineWidth=5;
@@ -1486,7 +1487,7 @@ function showOverlay(show,kind){
 document.getElementById('startBtn').onclick=startGame;
 
 // ---------- 更新（iPad対策）：ボタンでキャッシュを消して最新に入れ替え ----------
-const APP_VERSION='v34';
+const APP_VERSION='v38';
 async function forceUpdate(){
   const b=document.getElementById('updateBtn'); if(b){ b.textContent='こうしん中…'; }
   try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.unregister())); }catch(e){}
@@ -1662,39 +1663,43 @@ const modeSelEl=document.getElementById('modeSel');   // ふつう/ハート1/�
 const taSelEl=document.getElementById('taSel');       // タイムアタックの中：タイマーだけ/せいげんじかん
 let pendingGate=null;   // モードを選んだあとに入るゲート
 function openModeSelect(gate){ pendingGate=gate; showModeSel(); }
-function showModeSel(){   // モード選択(1枚目)を表示＋いまのモードを強調
+// ON/OFF トグルの見た目（ON＝緑のふち・はっきり／OFF＝うすくグレー）
+function setToggle(el, on){
+  if(!el) return;
+  el.style.outline = on ? '4px solid #2e7d32' : 'none';
+  el.style.filter  = on ? 'none' : 'grayscale(.55) opacity(.72)';
+}
+function refreshModeToggles(){   // いまの選択状態をボタンに反映
+  setToggle(document.getElementById('msHard'),  SAVE.heart1);
+  // タイマーだけ と せいげんじかん は どちらか1つ（時間のはかり方の種類）
+  setToggle(document.getElementById('msTime'),  SAVE.timeAttack && !SAVE.taLimit);  // タイマーだけ＝計るだけ
+  setToggle(document.getElementById('msLimit'), SAVE.timeAttack &&  SAVE.taLimit);  // せいげんじかん＝カウントダウン
+  setToggle(document.getElementById('msAll'),   SAVE.clearAll);
+}
+function showModeSel(){   // モード選択を表示＋いまの選択を反映（トグル式・複数選択可）
   state='modesel'; music(false); snd('coin');
   const lbl=document.getElementById('msStageLabel');
   if(lbl) lbl.textContent = (pendingGate&&pendingGate.label||'ぼうけん') + ' にいくよ';
-  const cur = SAVE.clearAll ? 'all' : SAVE.timeAttack ? 'time' : (SAVE.heart1 ? 'hard' : 'normal');
-  const n=document.getElementById('msNormal'), h=document.getElementById('msHard'),
-        t=document.getElementById('msTime'), a=document.getElementById('msAll');
-  if(n) n.style.outline = cur==='normal' ? '4px solid #e8a200' : 'none';
-  if(h) h.style.outline = cur==='hard'   ? '4px solid #c23147' : 'none';
-  if(t) t.style.outline = cur==='time'   ? '4px solid #2b8a9a' : 'none';
-  if(a) a.style.outline = cur==='all'    ? '4px solid #7a3fb0' : 'none';
   if(taSelEl) taSelEl.classList.add('hidden');
   if(modeSelEl) modeSelEl.classList.remove('hidden');
+  refreshModeToggles();
 }
-function chooseMode(mode){   // mode: 'normal' | 'hard' | 'time' | 'all'
-  if(mode==='time'){ openTaSelect(); return; }   // タイムアタックは2枚目（タイマー種類）へ
-  SAVE.heart1=(mode==='hard'); SAVE.timeAttack=false; SAVE.taLimit=false; SAVE.clearAll=(mode==='all'); saveData();
-  enterPendingStage();
+// 各モードを ON/OFF（タップで切りかえ）。ゲーム側は各フラグを独立に見るので自由に組み合わせOK
+function toggleHeart1(){ SAVE.heart1=!SAVE.heart1; snd('coin'); saveData(); refreshModeToggles(); }
+// タイマーだけ：もう一回で OFF。ONにすると せいげんじかんは OFF（どちらか1つ）
+function toggleTime(){
+  if(SAVE.timeAttack && !SAVE.taLimit){ SAVE.timeAttack=false; }
+  else { SAVE.timeAttack=true; SAVE.taLimit=false; }
+  snd('coin'); saveData(); refreshModeToggles();
 }
-// タイムアタックの中の選択（タイマーだけ / せいげんじかん）
-function openTaSelect(){
-  snd('coin');
-  const t1=document.getElementById('taFree'), t2=document.getElementById('taLimit');
-  if(t1) t1.style.outline = SAVE.taLimit ? 'none' : '4px solid #3fa0ab';
-  if(t2) t2.style.outline = SAVE.taLimit ? '4px solid #c23147' : 'none';
-  if(modeSelEl) modeSelEl.classList.add('hidden');
-  if(taSelEl) taSelEl.classList.remove('hidden');
+// せいげんじかん：もう一回で OFF。ONにすると タイマーだけは OFF（どちらか1つ）
+function toggleLimit(){
+  if(SAVE.timeAttack && SAVE.taLimit){ SAVE.timeAttack=false; SAVE.taLimit=false; }
+  else { SAVE.timeAttack=true; SAVE.taLimit=true; }
+  snd('coin'); saveData(); refreshModeToggles();
 }
-function chooseTa(limit){   // limit: false=タイマーだけ / true=せいげんじかん
-  SAVE.heart1=false; SAVE.timeAttack=true; SAVE.taLimit=!!limit; SAVE.clearAll=false; saveData();
-  if(taSelEl) taSelEl.classList.add('hidden');
-  enterPendingStage();
-}
+function toggleAll(){ SAVE.clearAll=!SAVE.clearAll; snd('coin'); saveData(); refreshModeToggles(); }
+function startChosenMode(){ snd('clear'); saveData(); enterPendingStage(); }   // 「これでスタート」：選んだ組み合わせで開始
 function enterPendingStage(){   // 選んだモードの満タンで開始（keepHp=false）
   if(modeSelEl) modeSelEl.classList.add('hidden');   // 選択パネルを必ず閉じる（ふつう/ハート1/てきぜんぶ でも）
   if(taSelEl) taSelEl.classList.add('hidden');
@@ -1707,17 +1712,15 @@ function closeModeSelect(){   // もどる：ステージに入らず村へ
   if(taSelEl) taSelEl.classList.add('hidden');
   state='play'; music(true);
 }
-{ const n=document.getElementById('msNormal'), h=document.getElementById('msHard'),
-      t=document.getElementById('msTime'), a=document.getElementById('msAll'), b=document.getElementById('msBack');
-  if(n) n.onclick=()=>chooseMode('normal');
-  if(h) h.onclick=()=>chooseMode('hard');
-  if(t) t.onclick=()=>chooseMode('time');
-  if(a) a.onclick=()=>chooseMode('all');
-  if(b) b.onclick=closeModeSelect;
-  const f=document.getElementById('taFree'), l=document.getElementById('taLimit'), tb=document.getElementById('taBack');
-  if(f) f.onclick=()=>chooseTa(false);
-  if(l) l.onclick=()=>chooseTa(true);
-  if(tb) tb.onclick=showModeSel; }   // タイムアタックのもどる→モード選択へ
+{ const h=document.getElementById('msHard'), t=document.getElementById('msTime'),
+      l=document.getElementById('msLimit'), a=document.getElementById('msAll'),
+      st=document.getElementById('msStart'), b=document.getElementById('msBack');
+  if(h) h.onclick=toggleHeart1;
+  if(t) t.onclick=toggleTime;
+  if(l) l.onclick=toggleLimit;
+  if(a) a.onclick=toggleAll;
+  if(st) st.onclick=startChosenMode;
+  if(b) b.onclick=closeModeSelect; }
 
 // ---------- アカウント選択（だれが あそぶ？）＋アバター（まるいアイコン：背景色＋絵） ----------
 const acctSelEl=document.getElementById('acctSel');
